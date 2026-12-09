@@ -1,0 +1,27 @@
+# Optional local infrastructure: MySQL 8 + Mailpit (SMTP catcher with web UI at http://localhost:8025)
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: accountflow-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: accountflow
+      MYSQL_USER: accountflow
+      MYSQL_PASSWORD: accountflow
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+    command: ["--max_allowed_packet=64M"]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: accountflow-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+volumes:
+  mysql-data:

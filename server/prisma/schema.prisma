@@ -1,0 +1,379 @@
+// AccountFlow – MySQL 8 schema
+// Security notes:
+//  * Passwords are stored only as bcrypt hashes.
+//  * No mailbox passwords, wallet private keys or seed phrases are ever stored.
+//  * Bank account numbers are AES-256-GCM encrypted; only the last 4 digits are kept in clear.
+//  * Uploaded documents are stored as BLOBs and served only through authorised endpoints.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  NEW
+  UNDER_REVIEW
+  IN_PROGRESS
+  COMPLETED
+  ON_HOLD
+  REJECTED
+}
+
+enum DocumentType {
+  DL_FRONT
+  DL_BACK
+}
+
+enum DocumentStatus {
+  UPLOADED
+  VERIFIED
+  REJECTED
+}
+
+enum VerificationPurpose {
+  ACCOUNT_EMAIL
+  BANK_EMAIL
+}
+
+enum BankAccountType {
+  CHECKING
+  SAVINGS
+}
+
+enum PaymentFrequency {
+  WEEKLY
+  BIWEEKLY
+  SEMI_MONTHLY
+  MONTHLY
+}
+
+enum WalletNetwork {
+  ETHEREUM
+  POLYGON
+  BASE
+  BITCOIN
+  SOLANA
+}
+
+enum TransactionType {
+  PAYMENT
+  TRANSFER
+  ADJUSTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  AUTHORIZED
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+// ─────────────────────────── Identity & access ───────────────────────────
+
+model Role {
+  id          Int        @id @default(autoincrement())
+  name        String     @unique @db.VarChar(32)
+  description String?    @db.VarChar(255)
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model User {
+  id              Int       @id @default(autoincrement())
+  email           String    @unique @db.VarChar(191)
+  passwordHash    String    @db.VarChar(100)
+  fullName        String    @db.VarChar(120)
+  phone           String?   @db.VarChar(32)
+  isActive        Boolean   @default(true)
+  emailVerifiedAt DateTime?
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  roles                  UserRole[]
+  orders                 Order[]              @relation("CustomerOrders")
+  reviewingOrders        Order[]              @relation("OrderReviewer")
+  statusChanges          OrderStatusHistory[]
+  notes                  OrderNote[]
+  reviewedDocuments      Document[]
+  emailVerifications     EmailVerification[]
+  bankAccounts           BankAccount[]        @relation("AccountOwner")
+  verifiedAccounts       BankAccount[]        @relation("AccountVerifier")
+  accountAssignments     AccountAssignment[]
+  createdSchedules       PaymentSchedule[]
+  wallets                Wallet[]             @relation("WalletOwner")
+  verifiedWallets        Wallet[]             @relation("WalletVerifier")
+  createdTransactions    Transaction[]        @relation("TxnCreator")
+  authorizedTransactions Transaction[]        @relation("TxnAuthorizer")
+  auditLogs              AuditLog[]
+
+  @@map("users")
+}
+
+model UserRole {
+  userId     Int
+  roleId     Int
+  assignedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model EmailVerification {
+  id         Int                 @id @default(autoincrement())
+  userId     Int
+  email      String              @db.VarChar(191)
+  purpose    VerificationPurpose
+  codeHash   String              @db.Char(64)
+  attempts   Int                 @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime            @default(now())
+  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, email])
+  @@map("email_verifications")
+}
+
+// ─────────────────────────── Orders ───────────────────────────
+
+model Order {
+  id                  Int         @id @default(autoincrement())
+  orderNumber         String      @unique @db.VarChar(20)
+  customerId          Int
+  fullName            String      @db.VarChar(120)
+  bankEmail           String      @db.VarChar(191)
+  bankEmailVerifiedAt DateTime?
+  recoveryPhone       String      @db.VarChar(32)
+  // Generic order field required at submission. Stored encrypted at rest (AES-256-GCM); never returned in lists.
+  secretEnc           String?     @db.VarChar(255)
+  // Optional free-text extra information supplied when the order is created.
+  additionalInfo      String?     @db.Text
+  status              OrderStatus @default(NEW)
+  holdReason          String?     @db.VarChar(255)
+  statusChangedAt     DateTime    @default(now())
+  reviewerId          Int?
+  profileId           Int?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  customer    User                 @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  reviewer    User?                @relation("OrderReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  profile     Profile?             @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  documents   Document[]
+  notes       OrderNote[]
+  history     OrderStatusHistory[]
+  bankAccount BankAccount?
+
+  @@index([status])
+  @@index([customerId])
+  @@index([reviewerId])
+  @@index([createdAt])
+  @@map("orders")
+}
+
+model OrderStatusHistory {
+  id          Int          @id @default(autoincrement())
+  orderId     Int
+  fromStatus  OrderStatus?
+  toStatus    OrderStatus
+  reason      String?      @db.VarChar(255)
+  changedById Int?
+  createdAt   DateTime     @default(now())
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  changedBy   User?        @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+model OrderNote {
+  id        Int      @id @default(autoincrement())
+  orderId   Int
+  authorId  Int
+  body      String   @db.Text
+  createdAt DateTime @default(now())
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+  @@map("order_notes")
+}
+
+model Document {
+  id              Int            @id @default(autoincrement())
+  orderId         Int
+  type            DocumentType
+  fileName        String         @db.VarChar(255)
+  mimeType        String         @db.VarChar(64)
+  sizeBytes       Int
+  sha256          String         @db.Char(64)
+  data            Bytes          @db.MediumBlob
+  status          DocumentStatus @default(UPLOADED)
+  rejectionReason String?        @db.VarChar(255)
+  reviewedById    Int?
+  reviewedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  order           Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reviewedBy      User?          @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([orderId, type])
+  @@map("documents")
+}
+
+// ─────────────────────────── Accounts & payments ───────────────────────────
+
+model BankAccount {
+  id                    Int             @id @default(autoincrement())
+  orderId               Int             @unique
+  ownerId               Int
+  bankName              String          @db.VarChar(120)
+  accountHolderName     String          @db.VarChar(120)
+  accountType           BankAccountType @default(CHECKING)
+  currency              String          @default("USD") @db.Char(3)
+  bankAddress           String?         @db.VarChar(255)
+  accountNumberEnc      String          @db.VarChar(255)
+  accountLast4          String          @db.Char(4)
+  routingNumber         String          @db.Char(9)
+  verificationReference String?         @db.VarChar(120)
+  verifiedById          Int
+  verifiedAt            DateTime        @default(now())
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  order        Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  owner        User               @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  verifiedBy   User               @relation("AccountVerifier", fields: [verifiedById], references: [id], onDelete: Restrict)
+  assignment   AccountAssignment?
+  schedule     PaymentSchedule?
+  wallets      Wallet[]
+  transactions Transaction[]
+
+  @@index([ownerId])
+  @@map("bank_accounts")
+}
+
+model Profile {
+  id          Int                 @id @default(autoincrement())
+  name        String              @unique @db.VarChar(60)
+  description String?             @db.VarChar(255)
+  color       String              @default("blue") @db.VarChar(16)
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  orders      Order[]
+  assignments AccountAssignment[]
+
+  @@map("profiles")
+}
+
+model AccountAssignment {
+  id            Int         @id @default(autoincrement())
+  bankAccountId Int         @unique
+  profileId     Int
+  assignedById  Int
+  assignedAt    DateTime    @default(now())
+  bankAccount   BankAccount @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  profile       Profile     @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  assignedBy    User        @relation(fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([profileId])
+  @@map("account_assignments")
+}
+
+model PaymentSchedule {
+  id               Int              @id @default(autoincrement())
+  bankAccountId    Int              @unique
+  frequency        PaymentFrequency
+  firstPaymentDate DateTime         @db.Date
+  amount           Decimal?         @db.Decimal(14, 2)
+  currency         String           @default("USD") @db.Char(3)
+  isActive         Boolean          @default(true)
+  createdById      Int
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  bankAccount      BankAccount      @relation(fields: [bankAccountId], references: [id], onDelete: Cascade)
+  createdBy        User             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@map("payment_schedules")
+}
+
+model Wallet {
+  id               Int           @id @default(autoincrement())
+  ownerId          Int
+  bankAccountId    Int?
+  label            String        @db.VarChar(80)
+  network          WalletNetwork
+  // Public address only – private keys / seed phrases are never accepted or stored.
+  address          String        @db.VarChar(120)
+  isVerified       Boolean       @default(false)
+  verificationNote String?       @db.VarChar(255)
+  verifiedById     Int?
+  verifiedAt       DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  owner            User          @relation("WalletOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  bankAccount      BankAccount?  @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  verifiedBy       User?         @relation("WalletVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  transactions     Transaction[]
+
+  @@unique([network, address])
+  @@index([ownerId])
+  @@map("wallets")
+}
+
+model Transaction {
+  id             Int               @id @default(autoincrement())
+  reference      String            @unique @db.VarChar(24)
+  bankAccountId  Int
+  walletId       Int?
+  type           TransactionType
+  status         TransactionStatus @default(PENDING)
+  amount         Decimal           @db.Decimal(14, 2)
+  currency       String            @default("USD") @db.Char(3)
+  description    String?           @db.VarChar(255)
+  scheduledFor   DateTime?
+  processedAt    DateTime?
+  createdById    Int?
+  authorizedById Int?
+  authorizedAt   DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  bankAccount    BankAccount       @relation(fields: [bankAccountId], references: [id], onDelete: Restrict)
+  wallet         Wallet?           @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  createdBy      User?             @relation("TxnCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  authorizedBy   User?             @relation("TxnAuthorizer", fields: [authorizedById], references: [id], onDelete: SetNull)
+
+  @@index([bankAccountId, createdAt])
+  @@index([status])
+  @@map("transactions")
+}
+
+// ─────────────────────────── Audit ───────────────────────────
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?
+  action     String   @db.VarChar(64)
+  entityType String   @db.VarChar(40)
+  entityId   String?  @db.VarChar(40)
+  metadata   Json?
+  ipAddress  String?  @db.VarChar(45)
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
+}

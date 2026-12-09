@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Plus, ShieldCheck } from 'lucide-react';
+import { api, errorMessage, fieldErrors } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { qk, useStaff } from '@/lib/queries';
+import { timeAgo } from '@/lib/format';
+import { Avatar, Badge, Button, Field, Modal, PageHeader, SectionTitle } from '@/components/ui';
+import { AccountSettings } from '@/components/AccountSettings';
+
+export default function SettingsPage() {
+  const { user, hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
+  const qc = useQueryClient();
+  const { data: staff = [] } = useStaff();
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ fullName: '', email: '', password: '', role: 'REVIEWER' as 'ADMIN' | 'REVIEWER' });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+
+  async function create() {
+    setBusy(true);
+    setErrors({});
+    try {
+      await api.post('/admin/staff', form);
+      toast.success(`${form.fullName} added as ${form.role.toLowerCase()}`);
+      setOpen(false);
+      setForm({ fullName: '', email: '', password: '', role: 'REVIEWER' });
+      void qc.invalidateQueries({ queryKey: qk.staff });
+    } catch (err) {
+      setErrors(fieldErrors(err));
+      toast.error(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggle(id: number, isActive: boolean) {
+    try {
+      await api.patch(`/admin/users/${id}/status`, { isActive });
+      void qc.invalidateQueries({ queryKey: qk.staff });
+    } catch (err) {
+      toast.error(errorMessage(err));
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader title="Settings" subtitle="Your account and team access" />
+      <AccountSettings />
+
+      <div className="card mt-6 p-6">
+        <SectionTitle
+          icon={<ShieldCheck className="h-4 w-4" />}
+          action={isAdmin && <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setOpen(true)}>Add team member</Button>}
+        >
+          Team & roles
+        </SectionTitle>
+        <p className="mb-4 text-[13px] text-slate-500">
+          <b>Administrators</b> have full access. <b>Reviewers</b> can review orders and documents, add notes and move orders, but cannot complete orders, edit bank details, manage wallets or move funds.
+        </p>
+        <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+          {staff.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <Avatar name={s.fullName} />
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-slate-800">{s.fullName} {s.id === user?.id && <span className="text-[12px] font-normal text-slate-500">(you)</span>}</p>
+                <p className="text-[12px] text-slate-500">{s.email} · last active {s.lastLoginAt ? timeAgo(s.lastLoginAt) : 'never'}</p>
+              </div>
+              <Badge tone={s.roles.includes('ADMIN') ? 'blue' : 'violet'}>{s.roles.includes('ADMIN') ? 'Administrator' : 'Reviewer'}</Badge>
+              {!s.isActive && <Badge tone="red">Disabled</Badge>}
+              {isAdmin && s.id !== user?.id && (
+                <Button size="sm" variant="ghost" onClick={() => toggle(s.id, !s.isActive)}>{s.isActive ? 'Disable' : 'Enable'}</Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Add team member"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button loading={busy} onClick={create}>Add member</Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <Field label="Full name" required error={errors.fullName}>
+            <input className="input" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
+          </Field>
+          <Field label="Email" required error={errors.email}>
+            <input className="input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </Field>
+          <Field label="Temporary password" required error={errors.password} hint="Share securely; ask them to change it after first sign-in">
+            <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          </Field>
+          <Field label="Role">
+            <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'ADMIN' | 'REVIEWER' })}>
+              <option value="REVIEWER">Reviewer</option>
+              <option value="ADMIN">Administrator</option>
+            </select>
+          </Field>
+        </div>
+      </Modal>
+    </div>
+  );
+}
