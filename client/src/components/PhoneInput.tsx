@@ -25,6 +25,11 @@ export interface PhoneValue {
 }
 
 export const emptyPhone = (country: CountryCode = 'US'): PhoneValue => ({ country, national: '' });
+export function phoneFromE164(value?: string | null): PhoneValue {
+  if (!value) return emptyPhone();
+  const parsed = parsePhoneNumberFromString(value);
+  return parsed?.country ? { country: parsed.country, national: parsed.nationalNumber } : { country: 'US', national: value };
+}
 export const isPhoneValid = (v: PhoneValue) => !!v.national.trim() && isValidPhoneNumber(v.national, v.country);
 export const phoneToE164 = (v: PhoneValue) => parsePhoneNumberFromString(v.national, v.country)?.number ?? '';
 export const phoneDisplay = (v: PhoneValue) => parsePhoneNumberFromString(v.national, v.country)?.formatInternational() ?? v.national;

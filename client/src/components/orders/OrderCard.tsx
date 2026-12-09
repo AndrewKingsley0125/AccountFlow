@@ -52,14 +52,18 @@ export const OrderCardView = memo(function OrderCardView({ order, selected, drag
       </div>
 
       <div className="mt-2.5 space-y-1.5 text-slate-600">
-        <div className="flex items-center gap-1.5">
-          <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span className="truncate">{order.bankEmail}</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-          <span>{formatPhone(order.recoveryPhone)}</span>
-        </div>
+        {order.bankEmail && (
+          <div className="flex items-center gap-1.5">
+            <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span className="truncate">{order.bankEmail}</span>
+          </div>
+        )}
+        {order.recoveryPhone && (
+          <div className="flex items-center gap-1.5">
+            <Phone className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span>{formatPhone(order.recoveryPhone)}</span>
+          </div>
+        )}
 
         {isHold ? (
           <div className={clsx('flex items-start gap-1.5', order.status === 'REJECTED' ? 'text-rose-600' : 'text-slate-700')}>
@@ -96,7 +100,7 @@ export const OrderCardView = memo(function OrderCardView({ order, selected, drag
             </span>
           )}
           {order.reviewer && (
-            <span title={`Reviewer: ${order.reviewer.fullName}`}>
+            <span title={`Assignee: ${order.reviewer.fullName}`}>
               <Avatar name={order.reviewer.fullName} size="sm" className="h-5 w-5 text-[9px]" />
             </span>
           )}

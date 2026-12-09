@@ -50,11 +50,11 @@ export const TONE: Record<Tone, { badge: string; header: string; count: string; 
 };
 
 export const DOC_META: Record<DocumentSummary, { label: string; tone: 'ok' | 'info' | 'warn' | 'bad' }> = {
-  VERIFIED: { label: 'DL: Verified', tone: 'ok' },
-  UPLOADED: { label: 'DL: Uploaded', tone: 'info' },
-  PARTIAL: { label: 'DL: Incomplete', tone: 'warn' },
-  MISSING: { label: 'DL: Missing', tone: 'warn' },
-  REJECTED: { label: 'DL: Rejected', tone: 'bad' },
+  VERIFIED: { label: 'Docs verified', tone: 'ok' },
+  UPLOADED: { label: 'Docs uploaded', tone: 'info' },
+  PARTIAL: { label: 'Docs incomplete', tone: 'warn' },
+  MISSING: { label: 'Docs missing', tone: 'warn' },
+  REJECTED: { label: 'Docs rejected', tone: 'bad' },
 };
 
 export const TXN_TONE: Record<TransactionStatus, Tone> = {

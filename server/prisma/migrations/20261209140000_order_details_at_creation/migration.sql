@@ -1,0 +1,3 @@
+ALTER TABLE orders
+    ADD COLUMN address VARCHAR(255) NULL,
+    ADD COLUMN twoFactorEnc TEXT NULL;

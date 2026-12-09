@@ -11,7 +11,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDot,
-  Clock,
   Eye,
   EyeOff,
   FileText,
@@ -114,7 +113,9 @@ function LicenseSection({ order }: { order: OrderDetail }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const locked = order.status === 'COMPLETED';
-  const docs = (['DL_FRONT', 'DL_BACK'] as const).map((t) => ({ type: t, doc: order.documents.find((d) => d.type === t) }));
+  const hasSsn = order.customerId === null || order.documents.some((doc) => doc.type === 'SSN_COPY');
+  const types = hasSsn ? ['DL_FRONT', 'DL_BACK', 'SSN_COPY'] as const : ['DL_FRONT', 'DL_BACK'] as const;
+  const docs = types.map((type) => ({ type, doc: order.documents.find((d) => d.type === type) }));
 
   async function review(doc: DocumentMeta, status: 'VERIFIED' | 'REJECTED') {
     setBusy(true);
@@ -139,12 +140,12 @@ function LicenseSection({ order }: { order: OrderDetail }) {
         {docs.map(({ type, doc }) => (
           <div key={type}>
             {doc ? (
-              <DocumentThumb id={doc.id} version={doc.updatedAt} alt={type === 'DL_FRONT' ? 'License front' : 'License back'} onClick={() => setViewing(doc)} />
+              <DocumentThumb id={doc.id} version={doc.updatedAt} alt={DOC_LABEL[type]} onClick={() => setViewing(doc)} />
             ) : (
               <div className="flex aspect-[8/5] items-center justify-center rounded-lg border border-dashed border-slate-300 text-[12px] text-slate-400">Not uploaded</div>
             )}
             <div className="mt-2 flex items-center justify-between gap-1">
-              <span className="text-[12px] text-slate-500">{type === 'DL_FRONT' ? 'Front' : 'Back'}</span>
+              <span className="text-[12px] text-slate-500">{DOC_LABEL[type]}</span>
               {doc && <Badge tone={doc.status === 'VERIFIED' ? 'green' : doc.status === 'REJECTED' ? 'red' : 'slate'}>{doc.status === 'UPLOADED' ? 'Pending review' : doc.status.toLowerCase()}</Badge>}
             </div>
             {doc?.rejectionReason && <p className="mt-1 text-[12px] text-rose-600">{doc.rejectionReason}</p>}
@@ -159,12 +160,9 @@ function LicenseSection({ order }: { order: OrderDetail }) {
         }}
         id={viewing?.id ?? null}
         version={viewing?.updatedAt}
-        title={`Driver's license – ${viewing?.type === 'DL_FRONT' ? 'front' : 'back'} · ${order.orderNumber}`}
-        downloadName={
-          viewing
-            ? `${order.orderNumber}-license-${viewing.type === 'DL_FRONT' ? 'front' : 'back'}.${viewing.mimeType === 'image/png' ? 'png' : viewing.mimeType === 'image/webp' ? 'webp' : 'jpg'}`
-            : undefined
-        }
+        title={viewing ? DOC_LABEL[viewing.type] + ' · ' + order.orderNumber : order.orderNumber}
+        downloadName={viewing ? order.orderNumber + '-' + viewing.type.toLowerCase() + '.' +
+          (viewing.mimeType === 'image/png' ? 'png' : viewing.mimeType === 'image/webp' ? 'webp' : 'jpg') : undefined}
         actions={
           viewing && !locked ? (
             rejecting ? (
@@ -195,7 +193,7 @@ function LicenseSection({ order }: { order: OrderDetail }) {
 }
 
 // ── Activity ────────────────────────────────────────────────────
-const DOC_LABEL: Record<string, string> = { DL_FRONT: 'license front', DL_BACK: 'license back' };
+const DOC_LABEL = { DL_FRONT: 'Driver’s license front', DL_BACK: 'Driver’s license back', SSN_COPY: 'SSN document copy' };
 function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) => string | undefined): { text: React.ReactNode; tone: string } {
   const m = (a.metadata ?? {}) as Record<string, string | null | undefined | string[]>;
   const st = (s?: unknown) => (typeof s === 'string' && s in STATUS_META ? STATUS_META[s as OrderStatus].label : String(s));
@@ -209,11 +207,11 @@ function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) 
       return { text: <>Added a note{note ? <>: <span className="text-slate-600">“{note.body}”</span></> : null}</>, tone: 'bg-violet-500' };
     }
     case 'order.reviewer_assigned':
-      return { text: m.reviewerId ? `Assigned reviewer ${staffName(Number(m.reviewerId)) ?? ''}` : 'Removed reviewer', tone: 'bg-slate-400' };
+      return { text: m.reviewerId ? `Assigned staff member ${staffName(Number(m.reviewerId)) ?? ''}` : 'Removed assignee', tone: 'bg-slate-400' };
     case 'document.verified':
-      return { text: `Verified ${DOC_LABEL[String(m.type)] ?? 'document'}`, tone: 'bg-emerald-500' };
+      return { text: `Verified ${DOC_LABEL[m.type as keyof typeof DOC_LABEL] ?? 'document'}`, tone: 'bg-emerald-500' };
     case 'document.rejected':
-      return { text: `Rejected ${DOC_LABEL[String(m.type)] ?? 'document'}${m.reason ? ` — “${m.reason}”` : ''}`, tone: 'bg-rose-500' };
+      return { text: `Rejected ${DOC_LABEL[m.type as keyof typeof DOC_LABEL] ?? 'document'}${m.reason ? ` — “${m.reason}”` : ''}`, tone: 'bg-rose-500' };
     case 'document.resubmitted':
     case 'document.uploaded':
       return { text: 'Uploaded new license images', tone: 'bg-brand-500' };
@@ -257,9 +255,8 @@ function ActivityTab({ order }: { order: OrderDetail }) {
   );
 }
 
-// ── Stored "Password" field (encrypted; admin reveal is audited) ──
-function PasswordReveal({ order }: { order: OrderDetail }) {
-  const { hasRole } = useAuth();
+// ── Audited password reveal ──
+function CredentialReveal({ order, field }: { order: OrderDetail; field: 'password' | 'twoFactor' | 'ssn' }) {
   const [value, setValue] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -267,13 +264,14 @@ function PasswordReveal({ order }: { order: OrderDetail }) {
     const t = setTimeout(() => setValue(null), 30_000);
     return () => clearTimeout(t);
   }, [value]);
-  if (!order.hasPassword) return <span className="font-normal text-slate-400">Not provided</span>;
-  if (!hasRole('ADMIN')) return <span className="font-mono tracking-widest text-slate-500">••••••••</span>;
+  const available = { password: order.hasPassword, twoFactor: order.hasTwoFactor, ssn: order.hasSsn }[field];
+  if (!available) return <span className="font-normal text-slate-400">Not provided</span>;
   async function reveal() {
     setBusy(true);
     try {
-      const { data } = await api.post<{ password: string | null }>(`/admin/orders/${order.id}/reveal-password`);
-      setValue(data.password ?? '');
+      const endpoint = { password: 'password', twoFactor: '2fa', ssn: 'ssn' }[field];
+      const { data } = await api.post<Partial<Record<typeof field, string | null>>>(`/admin/orders/${order.id}/reveal-${endpoint}`);
+      setValue(data[field] ?? '');
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
@@ -294,11 +292,12 @@ function PasswordReveal({ order }: { order: OrderDetail }) {
 // ── Overview ────────────────────────────────────────────────────
 function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail; assignment: { reviewerId: number | null }; setAssignment: (a: { reviewerId: number | null }) => void }) {
   const { data: staff = [] } = useStaff();
+  const { hasRole } = useAuth();
   return (
     <div className="space-y-5">
-      <section>
-        <SectionTitle icon={<UserRound className="h-4 w-4" />}>Customer</SectionTitle>
-        <p className="mb-3 -mt-1 text-[12px] text-slate-500">The registered account holder who placed this order.</p>
+      {order.customer && <section>
+        <SectionTitle icon={<UserRound className="h-4 w-4" />}>Owner</SectionTitle>
+        <p className="mb-3 -mt-1 text-[12px] text-slate-500">The customer associated with this order.</p>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
           <InfoItem label="Name">{order.customer?.fullName ?? order.ownerName ?? '—'}</InfoItem>
           <InfoItem label="Customer email">
@@ -311,7 +310,7 @@ function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail;
           <InfoItem label="Customer phone">{formatPhone(order.customer?.phone)}</InfoItem>
           <InfoItem label="Member since">{formatDate(order.customer?.createdAt)}</InfoItem>
         </dl>
-      </section>
+      </section>}
 
       <section className="border-t border-slate-100 pt-5">
         <SectionTitle icon={<FileText className="h-4 w-4" />}>Account Application</SectionTitle>
@@ -319,53 +318,50 @@ function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail;
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
           <InfoItem label="Account Name">{order.fullName}</InfoItem>
           <InfoItem label="Submitted">{formatDateTime(order.createdAt)}</InfoItem>
-          <InfoItem label="Bank Email">
+          <InfoItem label="Email">
             <span className="flex items-center gap-1">
               <span className="truncate">{order.bankEmail}</span>
-              <CopyButton value={order.bankEmail} label="Copy email" className="h-6 w-6" />
+              {order.bankEmail && <CopyButton value={order.bankEmail} label="Copy email" className="h-6 w-6" />}
             </span>
           </InfoItem>
-          <InfoItem label="Email Verification">
-            {order.bankEmailVerifiedAt ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700">
-                <BadgeCheck className="h-4 w-4" /> Verified
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 text-amber-700">
-                <Clock className="h-4 w-4" /> Pending
-              </span>
-            )}
-          </InfoItem>
-          <InfoItem label="Recovery Phone">
+          {order.recoveryPhone && <InfoItem label="Recovery Phone">
             <span className="flex items-center gap-1">
               {formatPhone(order.recoveryPhone)}
               <CopyButton value={order.recoveryPhone} label="Copy phone" className="h-6 w-6" />
             </span>
-          </InfoItem>
-          <InfoItem label="Password">
-            <PasswordReveal order={order} />
-          </InfoItem>
+          </InfoItem>}
+          {order.address && <InfoItem label="Address">{order.address}</InfoItem>}
+          {(hasRole('ADMIN') || order.status !== 'COMPLETED') && (
+            <InfoItem label="Password">
+              <CredentialReveal key={order.id} order={order} field="password" />
+            </InfoItem>
+          )}
+          {order.hasSsn && <InfoItem label="SSN">
+            <CredentialReveal key={order.id} order={order} field="ssn" />
+          </InfoItem>}
+          {order.hasTwoFactor && <InfoItem label="2FA">
+            <CredentialReveal key={order.id} order={order} field="twoFactor" />
+          </InfoItem>}
           {order.additionalInfo && (
             <InfoItem label="Additional information" className="col-span-2">
               <span className="whitespace-pre-wrap font-normal text-slate-700">{order.additionalInfo}</span>
             </InfoItem>
           )}
         </dl>
-        <p className="mt-3 flex items-center gap-1.5 text-[12px] text-slate-500">
-          <BadgeCheck className="h-3.5 w-3.5 text-slate-400" /> Email ownership is verified by one-time code. AccountFlow never stores mailbox passwords.
-        </p>
       </section>
 
-      <Collapsible title="Driver's License" icon={<IdCard className="h-4 w-4" />}>
-        <LicenseSection order={order} />
-      </Collapsible>
+      {(hasRole('ADMIN') || order.status !== 'COMPLETED') && (
+        <Collapsible title="Identity documents" icon={<IdCard className="h-4 w-4" />}>
+          <LicenseSection order={order} />
+        </Collapsible>
+      )}
 
       <Collapsible title="Processing Status" icon={<ListChecks className="h-4 w-4" />}>
         <ProcessingStepper order={order} />
       </Collapsible>
 
-      <Collapsible title="Assignment" icon={<Users className="h-4 w-4" />}>
-        <Field label="Reviewer">
+      {hasRole('ADMIN') && <Collapsible title="Assignment" icon={<Users className="h-4 w-4" />}>
+        <Field label="Assignee">
           <select className="input" value={assignment.reviewerId ?? ''} onChange={(e) => setAssignment({ reviewerId: e.target.value ? Number(e.target.value) : null })}>
             <option value="">Unassigned</option>
             {staff
@@ -377,7 +373,7 @@ function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail;
               ))}
           </select>
         </Field>
-      </Collapsible>
+      </Collapsible>}
 
       <Collapsible title={`Notes (${order.notes.length})`} icon={<MessageSquare className="h-4 w-4" />} defaultOpen={order.notes.length > 0}>
         {order.notes.length === 0 ? (
@@ -411,7 +407,8 @@ function MoveToMenu({ order, onMove }: { order: OrderDetail; onMove: (order: Ord
     document.addEventListener('mousedown', h);
     return () => document.removeEventListener('mousedown', h);
   }, []);
-  const allowed = TRANSITIONS[order.status];
+  const { hasRole } = useAuth();
+  const allowed = hasRole('ADMIN') ? TRANSITIONS[order.status] : TRANSITIONS[order.status].filter((status) => status === 'COMPLETED');
   const columns = COLUMNS.filter((c) => c.id !== columnOf(order.status) && c.statuses.some((s) => allowed.includes(s)));
   return (
     <div ref={ref} className="relative">
@@ -460,6 +457,8 @@ export function OrderDrawer({
   onToggleCollapse?: () => void;
 }) {
   const { data: order, isLoading, isError, error, refetch } = useOrderDetail(orderId);
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabId>('overview');
   const [assignment, setAssignment] = useState<{ reviewerId: number | null }>({ reviewerId: null });
@@ -586,16 +585,18 @@ export function OrderDrawer({
     </div>
   );
 
-  const footer = order && (
+  const footer = order && (isAdmin || order.status !== 'COMPLETED') && (
     <footer className="flex items-center justify-between gap-2 border-t border-slate-100 px-6 py-4">
       <MoveToMenu order={order} onMove={onMove} />
       <div className="flex gap-2">
         <Button variant="secondary" icon={<MessageSquare className="h-4 w-4" />} onClick={() => setNoteOpen(true)}>
           Add Note
         </Button>
-        <Button loading={busy && !noteOpen} disabled={!dirty} onClick={saveAssignment} title={dirty ? 'Save assignment changes' : 'No changes to save'}>
-          Update
-        </Button>
+        {isAdmin && (
+          <Button loading={busy && !noteOpen} disabled={!dirty} onClick={saveAssignment} title={dirty ? 'Save assignment changes' : 'No changes to save'}>
+            Update
+          </Button>
+        )}
       </div>
     </footer>
   );

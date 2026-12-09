@@ -15,6 +15,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { customerPortalEnabled } from './lib/features';
 import { useAuth } from './lib/auth';
 import { AppShell, type NavItem } from './components/layout/AppShell';
 import { Spinner } from './components/ui';
@@ -40,8 +41,7 @@ import MyOrdersPage from './pages/customer/MyOrdersPage';
 import MyAccountPage from './pages/customer/MyAccountPage';
 import PaymentHistoryPage from './pages/customer/PaymentHistoryPage';
 
-const isStaffUser = (u: User) => u.roles.some((r) => r === 'ADMIN' || r === 'REVIEWER');
-const homeFor = (u: User) => (isStaffUser(u) ? '/admin' : '/portal');
+const homeFor = (u: User) => u.roles.includes('ADMIN') ? '/admin' : u.roles.includes('CREATOR') ? '/admin/orders' : customerPortalEnabled ? '/portal' : '/login';
 
 function FullScreenLoader() {
   return (
@@ -76,6 +76,7 @@ function HomeRedirect() {
 
 export default function App() {
   const { hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
 
   const adminNav: NavItem[] = [
     { to: '/admin', label: 'Dashboard', icon: Home, end: true },
@@ -101,29 +102,29 @@ export default function App() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-      <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
-      <Route path="/verify-email" element={<RequireAuth roles={['CUSTOMER']}><VerifyEmailPage /></RequireAuth>} />
+      {customerPortalEnabled && <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />}
+      {customerPortalEnabled && <Route path="/verify-email" element={<RequireAuth roles={['CUSTOMER']}><VerifyEmailPage /></RequireAuth>} />}
 
       <Route
         path="/admin"
         element={
-          <RequireAuth roles={['ADMIN', 'REVIEWER']}>
-            <AppShell nav={adminNav} userPlacement="top" accountPath="/admin/settings" />
+          <RequireAuth roles={['ADMIN', 'CREATOR']}>
+            <AppShell nav={isAdmin ? adminNav : adminNav.filter((item) => ['/admin/orders', '/admin/settings'].includes(item.to))} userPlacement="top" accountPath="/admin/settings" />
           </RequireAuth>
         }
       >
-        <Route index element={<AdminDashboard />} />
+        <Route index element={<RequireAuth roles={['ADMIN']}><AdminDashboard /></RequireAuth>} />
         <Route path="orders" element={<OrdersPage />} />
-        <Route path="customers" element={<CustomersPage />} />
-        <Route path="bank-accounts" element={<BankAccountsPage />} />
-        <Route path="payment-schedules" element={<SchedulesPage />} />
-        <Route path="wallets" element={<WalletsPage />} />
-        <Route path="payments" element={<PaymentsPage />} />
+        <Route path="customers" element={<RequireAuth roles={['ADMIN']}><CustomersPage /></RequireAuth>} />
+        <Route path="bank-accounts" element={<RequireAuth roles={['ADMIN']}><BankAccountsPage /></RequireAuth>} />
+        <Route path="payment-schedules" element={<RequireAuth roles={['ADMIN']}><SchedulesPage /></RequireAuth>} />
+        <Route path="wallets" element={<RequireAuth roles={['ADMIN']}><WalletsPage /></RequireAuth>} />
+        <Route path="payments" element={<RequireAuth roles={['ADMIN']}><PaymentsPage /></RequireAuth>} />
         <Route path="audit-logs" element={<RequireAuth roles={['ADMIN']}><AuditLogsPage /></RequireAuth>} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
 
-      <Route
+      {customerPortalEnabled && <Route
         path="/portal"
         element={
           <RequireAuth roles={['CUSTOMER']} requireVerified>
@@ -136,7 +137,7 @@ export default function App() {
         <Route path="orders" element={<MyOrdersPage />} />
         <Route path="account" element={<MyAccountPage />} />
         <Route path="payments" element={<PaymentHistoryPage />} />
-      </Route>
+      </Route>}
 
       <Route path="*" element={<HomeRedirect />} />
     </Routes>

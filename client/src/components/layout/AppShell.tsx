@@ -168,7 +168,7 @@ function TopUserMenu({ accountPath }: { accountPath: string }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const ref = useOutsideClose(() => setOpen(false));
-  const roleLabel = user?.roles.includes('ADMIN') ? 'Administrator' : user?.roles.includes('REVIEWER') ? 'Reviewer' : 'Customer';
+  const roleLabel = user?.roles.includes('ADMIN') ? 'Administrator' : user?.roles.includes('CREATOR') ? 'Creator' : 'Customer';
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen((o) => !o)} className="rounded-full ring-offset-2 transition hover:opacity-90 focus-visible:ring-2 focus-visible:ring-brand-500" aria-label="Account menu" aria-expanded={open}>
@@ -219,7 +219,7 @@ function UserMenu({ placement, accountPath }: { placement: 'top' | 'bottom'; acc
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
   }, []);
-  const roleLabel = user?.roles.includes('ADMIN') ? 'Administrator' : user?.roles.includes('REVIEWER') ? 'Reviewer' : 'Customer';
+  const roleLabel = user?.roles.includes('ADMIN') ? 'Administrator' : user?.roles.includes('CREATOR') ? 'Creator' : 'Customer';
   return (
     <div ref={ref} className="relative">
       <button

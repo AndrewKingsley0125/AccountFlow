@@ -179,10 +179,8 @@ export default function OrdersPage() {
         toast.error(`${STATUS_META[order.status].label} orders can't be moved there`);
         return;
       }
-      if (col === 'COMPLETED') {
-        if (!isAdmin) return toast.error('Only administrators can complete orders');
-        return setCompleting(order);
-      }
+      if (col === 'COMPLETED') return setCompleting(order);
+      if (!isAdmin) return toast.error('Creators can only move orders to Completed');
       if (col === 'HOLD') return setHolding(order);
       void quickMove(order, col as OrderStatus);
     },
@@ -276,7 +274,7 @@ export default function OrdersPage() {
             {() => (
               <div className="space-y-3">
                 <div>
-                  <label className="label">Reviewer</label>
+                  <label className="label">Assignee</label>
                   <select className="input h-9" value={reviewerId} onChange={(e) => setParam({ reviewer: e.target.value || null })}>
                     <option value="">Anyone</option>
                     {staff.map((s) => (
@@ -334,7 +332,7 @@ export default function OrdersPage() {
               }}
               onBulkAssign={async (ids, rid) => {
                 await Promise.allSettled(ids.map((id) => api.patch(`/admin/orders/${id}`, { reviewerId: rid })));
-                toast.success(`Reviewer assigned to ${ids.length} orders`);
+                toast.success(`Staff assigned to ${ids.length} orders`);
                 invalidate();
               }}
             />

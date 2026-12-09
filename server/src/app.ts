@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import express, { Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import { config } from './config';
+import { config, customerPortalEnabled } from './config';
 import { authRouter } from './routes/auth.routes';
 import { customerRouter } from './routes/customer.routes';
 import { documentsRouter } from './routes/documents.routes';
@@ -31,11 +31,11 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRouter);
-  app.use('/api/customer', customerRouter);
+  if (customerPortalEnabled) app.use('/api/customer', customerRouter);
   app.use('/api/documents', documentsRouter);
 
   const admin = Router();
-  admin.use(authenticate, requireRole('ADMIN', 'REVIEWER'));
+  admin.use(authenticate, requireRole('ADMIN', 'CREATOR'));
   admin.use('/orders', adminOrdersRouter);
   admin.use('/documents', adminDocumentsRouter);
   admin.use('/', managementRouter);

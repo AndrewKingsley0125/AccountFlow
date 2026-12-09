@@ -120,7 +120,7 @@ export const scheduleToPayload = (s: ScheduleValues) => ({
 
 export function ScheduleFields({ value, onChange, errors }: { value: ScheduleValues; onChange: (v: ScheduleValues) => void; errors: Record<string, string> }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-3">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-4">
       <Field label="Frequency" required>
         <select className="input" value={value.frequency} onChange={(e) => onChange({ ...value, frequency: e.target.value as PaymentFrequency })}>
           {(Object.keys(FREQUENCY_LABEL) as PaymentFrequency[]).map((f) => (
@@ -131,7 +131,7 @@ export function ScheduleFields({ value, onChange, errors }: { value: ScheduleVal
         </select>
       </Field>
       <Field label="First payment date" required error={errors.firstPaymentDate}>
-        <input type="date" className="input" value={value.firstPaymentDate} onChange={(e) => onChange({ ...value, firstPaymentDate: e.target.value })} />
+        <input type="date" className="input min-w-0" value={value.firstPaymentDate} onChange={(e) => onChange({ ...value, firstPaymentDate: e.target.value })} />
       </Field>
       <Field label="Amount (USD)" error={errors.amount} hint="Optional">
         <input className="input" inputMode="decimal" value={value.amount} onChange={(e) => onChange({ ...value, amount: e.target.value })} placeholder="1,250.00" />

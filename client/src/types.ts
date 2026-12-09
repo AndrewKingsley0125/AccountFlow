@@ -1,6 +1,6 @@
-export type Role = 'ADMIN' | 'REVIEWER' | 'CUSTOMER';
+export type Role = 'ADMIN' | 'CREATOR' | 'CUSTOMER';
 export type OrderStatus = 'NEW' | 'UNDER_REVIEW' | 'IN_PROGRESS' | 'COMPLETED' | 'ON_HOLD' | 'REJECTED';
-export type DocumentType = 'DL_FRONT' | 'DL_BACK';
+export type DocumentType = 'DL_FRONT' | 'DL_BACK' | 'SSN_COPY';
 export type DocumentStatus = 'UPLOADED' | 'VERIFIED' | 'REJECTED';
 export type DocumentSummary = 'MISSING' | 'PARTIAL' | 'UPLOADED' | 'VERIFIED' | 'REJECTED';
 export type PaymentFrequency = 'WEEKLY' | 'BIWEEKLY' | 'SEMI_MONTHLY' | 'MONTHLY';
@@ -28,15 +28,15 @@ export interface User {
 export interface OrderCard {
   id: number;
   orderNumber: string;
-  customerId: number;
+  customerId: number | null;
   /** The name THIS bank account is opened under (may differ per order). */
   fullName: string;
   /** The registered customer who owns the order. */
   ownerName: string | null;
   ownerEmail: string | null;
-  bankEmail: string;
+  bankEmail: string | null;
   bankEmailVerifiedAt: string | null;
-  recoveryPhone: string;
+  recoveryPhone: string | null;
   status: OrderStatus;
   holdReason: string | null;
   statusChangedAt: string;
@@ -77,7 +77,7 @@ export interface Schedule {
 export interface BankAccount {
   id: number;
   orderId: number;
-  ownerId: number;
+  ownerId: number | null;
   bankName: string;
   accountHolderName: string;
   accountType: 'CHECKING' | 'SAVINGS';
@@ -91,6 +91,12 @@ export interface BankAccount {
   verifiedBy: UserRef | null;
   schedule: Schedule | null;
   nextPaymentDate: string | null;
+}
+
+export interface BankAccountRow extends BankAccount {
+  owner: { id: number; fullName: string; email: string } | null;
+  order: { id: number; orderNumber: string; fullName: string };
+  _count: { wallets: number; transactions: number };
 }
 
 export interface Wallet {
@@ -119,7 +125,7 @@ export interface Transaction {
   processedAt: string | null;
   authorizedAt: string | null;
   createdAt: string;
-  bankAccount: { id: number; bankName: string; accountLast4: string; owner: { id: number; fullName: string; email: string } };
+  bankAccount: { id: number; bankName: string; accountLast4: string; owner: { id: number; fullName: string; email: string } | null; accountHolderName: string };
   wallet: { id: number; label: string; network: WalletNetwork; address: string } | null;
   createdBy: UserRef | null;
   authorizedBy: UserRef | null;
@@ -141,7 +147,7 @@ export interface OrderNote {
 }
 
 export interface OrderDetail extends Omit<OrderCard, 'documents' | 'bankAccount' | 'history'> {
-  customer: { id: number; fullName: string; email: string; phone: string | null; createdAt: string; emailVerifiedAt: string | null };
+  customer: { id: number; fullName: string; email: string; phone: string | null; createdAt: string; emailVerifiedAt: string | null } | null;
   documents: DocumentMeta[];
   notes: OrderNote[];
   history: { id: number; fromStatus: OrderStatus | null; toStatus: OrderStatus; reason: string | null; createdAt: string; changedBy: UserRef | null }[];
@@ -150,6 +156,9 @@ export interface OrderDetail extends Omit<OrderCard, 'documents' | 'bankAccount'
   transactions: Transaction[];
   activity: ActivityEntry[];
   hasPassword: boolean;
+  hasTwoFactor: boolean;
+  hasSsn: boolean;
+  address: string | null;
   additionalInfo: string | null;
 }
 

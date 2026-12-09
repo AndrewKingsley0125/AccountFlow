@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import type { DocumentType, Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
@@ -30,6 +30,15 @@ import {
 
 export const adminOrdersRouter = Router();
 
+function creatorOrderVisibility(userId: number): Prisma.OrderWhereInput {
+  return {
+    OR: [
+      { status: 'IN_PROGRESS' },
+      { status: 'COMPLETED', history: { some: { toStatus: 'COMPLETED', changedById: userId } } },
+    ],
+  };
+}
+
 const listQuery = z.object({
   search: z.string().trim().max(100).optional(),
   status: orderStatusEnum.optional(),
@@ -43,6 +52,7 @@ adminOrdersRouter.get('/', async (req, res) => {
   const q = parse(listQuery, req.query);
   const where: Prisma.OrderWhereInput = {};
   if (q.status) where.status = q.status;
+  if (!isAdmin(req)) where.AND = creatorOrderVisibility(req.user!.id);
   if (q.profileId) where.profileId = q.profileId;
   if (q.reviewerId) where.reviewerId = q.reviewerId;
   if (q.from || q.to) {
@@ -61,46 +71,45 @@ adminOrdersRouter.get('/', async (req, res) => {
       { customer: { email: { contains: s } } },
     ];
   }
-  const orders = await prisma.order.findMany({ where, orderBy: { createdAt: 'desc' }, take: 1000, select: orderCardSelect });
+  const orders = await prisma.order.findMany({
+    where,
+    orderBy: isAdmin(req) ? { createdAt: 'desc' } : { statusChangedAt: 'desc' },
+    take: 1000,
+    select: orderCardSelect,
+  });
   res.json({ orders: orders.map(toOrderCard) });
 });
 
 adminOrdersRouter.post('/', requireRole('ADMIN'), licenseUpload, async (req, res) => {
-  const body = parse(adminCreateOrderSchema, req.body);
-  const customer = await prisma.user.findFirst({
-    where: { id: body.customerId, roles: { some: { role: { name: 'CUSTOMER' } } } },
-    select: { id: true },
-  });
-  if (!customer) throw notFound('Customer');
-  const files: Partial<Record<DocumentType, PreparedFile>> = {};
-  const f = req.files as LicenseFiles;
-  if (f?.dlFront?.[0]) files.DL_FRONT = prepareUpload(f.dlFront[0], "Driver's license (front)");
-  if (f?.dlBack?.[0]) files.DL_BACK = prepareUpload(f.dlBack[0], "Driver's license (back)");
+  const { password, ...fields } = parse(adminCreateOrderSchema, req.body);
+  const uploads = req.files as LicenseFiles;
+  const front = uploads?.dlFront?.[0];
+  const back = uploads?.dlBack?.[0];
+  if (!front || !back) throw badRequest("Upload the front and back of the driver's license");
 
-  const order = await createOrder(
-    {
-      customerId: customer.id,
-      fullName: body.fullName,
-      bankEmail: body.bankEmail,
-      bankEmailVerifiedAt: null, // customer must still verify ownership of the email
-      recoveryPhone: body.recoveryPhone,
-      secret: body.password,
-      additionalInfo: body.additionalInfo,
-      files,
-      source: 'admin',
+  const order = await createOrder({
+    ...fields,
+    secret: password,
+    files: {
+      DL_FRONT: prepareUpload(front, "Driver's license (front)"),
+      DL_BACK: prepareUpload(back, "Driver's license (back)"),
     },
-    actorOf(req),
-  );
+    source: 'admin',
+  }, actorOf(req));
   res.status(201).json({ order });
 });
 
 adminOrdersRouter.get('/:id', async (req, res) => {
   const id = idParam(req.params.id, 'Order');
   const order = await prisma.order.findUnique({
-    where: { id },
+    where: { id, AND: isAdmin(req) ? undefined : creatorOrderVisibility(req.user!.id) },
     select: {
       ...orderCardSelect,
       secretEnc: true,
+      twoFactorEnc: true,
+      ssnEnc: true,
+      credentialsSetAt: true,
+      address: true,
       additionalInfo: true,
       customer: { select: { id: true, fullName: true, email: true, phone: true, createdAt: true, emailVerifiedAt: true } },
       documents: { select: documentMetaSelect, orderBy: { type: 'asc' } },
@@ -113,15 +122,17 @@ adminOrdersRouter.get('/:id', async (req, res) => {
 
   const accountId = order.bankAccount?.id;
   const [wallets, transactions, activity] = await Promise.all([
-    prisma.wallet.findMany({ where: { ownerId: order.customerId }, select: walletSelect, orderBy: { createdAt: 'asc' } }),
-    accountId
+    order.customerId && isAdmin(req)
+      ? prisma.wallet.findMany({ where: { ownerId: order.customerId }, select: walletSelect, orderBy: { createdAt: 'asc' } })
+      : Promise.resolve([]),
+    accountId && isAdmin(req)
       ? prisma.transaction.findMany({ where: { bankAccountId: accountId }, orderBy: { createdAt: 'desc' }, take: 20, select: transactionSelect })
       : Promise.resolve([]),
     prisma.auditLog.findMany({
       where: {
         OR: [
           { entityType: 'Order', entityId: String(id) },
-          ...(accountId ? [{ entityType: 'BankAccount', entityId: String(accountId) }] : []),
+          ...(accountId && isAdmin(req) ? [{ entityType: 'BankAccount', entityId: String(accountId) }] : []),
         ],
       },
       orderBy: { createdAt: 'desc' },
@@ -130,12 +141,15 @@ adminOrdersRouter.get('/:id', async (req, res) => {
     }),
   ]);
 
-  const { secretEnc, ...card } = order;
+  const { secretEnc, twoFactorEnc, ssnEnc, credentialsSetAt, ...card } = order;
+  const canReveal = isAdmin(req) || (order.status === 'IN_PROGRESS' && !!credentialsSetAt);
   res.json({
     order: {
       ...toOrderCard(card),
       customer: card.customer, // full customer object for the detail view
-      hasPassword: !!secretEnc,
+      hasPassword: !!secretEnc && canReveal,
+      hasTwoFactor: !!twoFactorEnc && canReveal,
+      hasSsn: !!ssnEnc && canReveal,
       bankAccount: order.bankAccount ? withNextPayment(order.bankAccount) : null,
       wallets,
       transactions,
@@ -144,17 +158,30 @@ adminOrdersRouter.get('/:id', async (req, res) => {
   });
 });
 
-/** Reveal the stored order field (label "Password"). Admin only, audited, never cached. */
-adminOrdersRouter.post('/:id/reveal-password', requireRole('ADMIN'), async (req, res) => {
+/** Staff can reveal stored credentials when they have access to the order. */
+async function revealCredential(req: Request, res: Response, field: 'password' | 'twoFactor' | 'ssn') {
   const id = idParam(req.params.id, 'Order');
-  const order = await prisma.order.findUnique({ where: { id }, select: { secretEnc: true } });
+  const order = await prisma.order.findUnique({
+    where: { id, ...(!isAdmin(req) && { status: 'IN_PROGRESS', credentialsSetAt: { not: null } }) },
+    select: { secretEnc: true, twoFactorEnc: true, ssnEnc: true },
+  });
   if (!order) throw notFound('Order');
-  await audit({ ...actorOf(req), action: 'order.password_revealed', entityType: 'Order', entityId: id });
+  const encrypted = { password: order.secretEnc, twoFactor: order.twoFactorEnc, ssn: order.ssnEnc }[field];
+  await audit({
+    ...actorOf(req),
+    action: { password: 'order.password_revealed', twoFactor: 'order.two_factor_revealed', ssn: 'order.ssn_revealed' }[field],
+    entityType: 'Order',
+    entityId: id,
+  });
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ password: order.secretEnc ? decrypt(order.secretEnc) : null });
-});
+  res.json({ [field]: encrypted ? decrypt(encrypted) : null });
+}
 
-adminOrdersRouter.patch('/:id', async (req, res) => {
+adminOrdersRouter.post('/:id/reveal-password', (req, res) => revealCredential(req, res, 'password'));
+adminOrdersRouter.post('/:id/reveal-2fa', (req, res) => revealCredential(req, res, 'twoFactor'));
+adminOrdersRouter.post('/:id/reveal-ssn', (req, res) => revealCredential(req, res, 'ssn'));
+
+adminOrdersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
   const id = idParam(req.params.id, 'Order');
   const body = parse(orderPatchSchema, req.body);
   const order = await prisma.order.findUnique({ where: { id }, select: { id: true, bankAccount: { select: { id: true } } } });
@@ -162,9 +189,9 @@ adminOrdersRouter.patch('/:id', async (req, res) => {
 
   if (body.reviewerId) {
     const reviewer = await prisma.user.findFirst({
-      where: { id: body.reviewerId, isActive: true, roles: { some: { role: { name: { in: ['ADMIN', 'REVIEWER'] } } } } },
+      where: { id: body.reviewerId, isActive: true, roles: { some: { role: { name: { in: ['ADMIN', 'CREATOR'] } } } } },
     });
-    if (!reviewer) throw badRequest('Reviewer must be an active staff member');
+    if (!reviewer) throw badRequest('Assignee must be an active staff member');
   }
 
   await prisma.$transaction(async (tx) => {
@@ -186,7 +213,7 @@ adminOrdersRouter.patch('/:id/status', async (req, res) => {
 adminOrdersRouter.post('/:id/notes', async (req, res) => {
   const id = idParam(req.params.id, 'Order');
   const { body } = parse(noteSchema, req.body);
-  if (!(await prisma.order.count({ where: { id } }))) throw notFound('Order');
+  if (!(await prisma.order.count({ where: { id, ...(!isAdmin(req) && { status: 'IN_PROGRESS' }) } }))) throw notFound('Order');
   const note = await prisma.orderNote.create({
     data: { orderId: id, authorId: req.user!.id, body },
     select: { id: true, body: true, createdAt: true, author: { select: { id: true, fullName: true } } },
@@ -233,7 +260,7 @@ export const adminDocumentsRouter = Router();
 adminDocumentsRouter.patch('/:id', async (req, res) => {
   const id = idParam(req.params.id, 'Document');
   const body = parse(documentReviewSchema, req.body);
-  const doc = await prisma.document.findUnique({ where: { id }, select: { orderId: true, type: true, order: { select: { status: true } } } });
+  const doc = await prisma.document.findUnique({ where: { id, ...(!isAdmin(req) && { order: { status: 'IN_PROGRESS' } }) }, select: { orderId: true, type: true, order: { select: { status: true } } } });
   if (!doc) throw notFound('Document');
   if (doc.order.status === 'COMPLETED') throw conflict('Documents of completed orders are locked');
 

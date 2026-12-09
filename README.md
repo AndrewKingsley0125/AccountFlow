@@ -1,14 +1,14 @@
 # AccountFlow
 
-Bank account order management: a **customer portal** for submitting and tracking applications and an **admin portal** built around a drag-and-drop Kanban board.
+Bank account order management for **Admins** and **Creators**, with a drag-and-drop Kanban board. The customer portal is temporarily disabled.
 
 | Layer | Stack |
 |---|---|
 | Frontend | React 18 + TypeScript, Vite, Tailwind CSS, TanStack Query, dnd-kit, lucide icons |
 | Backend | Node.js + Express 5 + TypeScript, Zod validation |
 | Database | MySQL 8 via Prisma ORM |
-| Auth | JWT (Bearer) + bcrypt, role-based access (Admin / Reviewer / Customer) |
-| Files | Driver's license images stored as `MEDIUMBLOB` in MySQL – no cloud storage |
+| Auth | JWT (Bearer) + bcrypt, role-based access (Admin / Creator) |
+| Files | Driver's license and SSN document images stored as `MEDIUMBLOB` in MySQL – no cloud storage |
 
 ---
 
@@ -84,13 +84,13 @@ npm run dev
 
 ### Demo accounts (from the seed)
 
+Set VITE_DEMO_ACCOUNTS=true in client/.env.local to show demo login buttons after loading the sample data. Admins can add Creator accounts for an existing database under Settings → Team & roles.
+
 | Role | Email | Password |
 |---|---|---|
 | Administrator | `admin@accountflow.dev` | `Admin@12345` |
-| Reviewer | `reviewer@accountflow.dev` | `Reviewer@123` |
-| Customer (completed account) | `john.doe@example.com` | `Customer@123` |
+| Creator | `reviewer@accountflow.dev` | `Reviewer@123` |
 
-All seeded customers use the password `Customer@123` (e.g. `daniel.carter@example.com`). The seed names, emails (`@example.com`), banks and license images are fictional.
 
 ### Production
 
@@ -101,52 +101,44 @@ NODE_ENV=production npm start   # serves the API and the built client on PORT
 
 ---
 
+### Free deployment
+
+Render runs the API and frontend as one Free web service. TiDB Cloud Starter provides the MySQL-compatible database within its free quota. [Render Free](https://render.com/docs/free) · [TiDB Cloud Starter](https://docs.pingcap.com/tidbcloud/select-cluster-tier/?compatibility=mysql&plan=starter)
+
+1. Create a **MySQL-compatible Starter** instance in TiDB Cloud using the free plan. Create an empty database named `accountflow`. From **Connect**, select **Prisma** and copy the connection URL with `sslaccept=strict`. Set its database name to `accountflow`. [TiDB and Prisma connection guide](https://docs.pingcap.com/developer/dev-guide-sample-application-nodejs-prisma/)
+2. Publish the project source to your Git repository. In Render, choose **New → Blueprint**, connect the repository, and select the branch with `render.yaml`. The blueprint selects Free and applies Prisma migrations during the build. [Render Blueprint setup](https://render.com/docs/infrastructure-as-code)
+3. Enter the required values in Render:
+   - `DATABASE_URL` uses the TiDB Prisma connection URL.
+   - `ENCRYPTION_KEY` is a new 64-character hex key. Run `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` and keep the key stable across deploys.
+   - `ADMIN_EMAIL` and `ADMIN_PASSWORD` create the first Admin. Use a unique password for the hosted account. Render generates `JWT_SECRET`.
+4. After the deploy reports healthy, open the Render URL and sign in. Use **Settings → Team & roles** to add a Creator and **Customers** to add owners.
+
+This setup starts with an empty database. The local database and demo accounts are separate. Render pauses the free web service after inactivity, so the first request after a pause can be slow. [Render free instance limits](https://render.com/docs/free)
+
 ## Features
 
-### Customer portal
-- Registration with email verification (6-digit code)
-- **Submit Order** 4-step wizard: Personal Info → Email & Security → Documents → Review. The draft is saved automatically (files and tokens are not saved)
-- Ownership of the bank registration email is proven with a one-time code. **Mailbox passwords are never requested or stored**
-- Driver's license upload (front + back) by drag and drop, with preview and checks on file type and size
-- **My Orders**: vertical status timeline; orders on hold show the reason and an "Upload new documents" action
-- **Dashboard**: account-ready banner, bank account (masked, reveal on demand), profile, payment schedule, wallet address with copy, upcoming payment countdown, recent activity
-- **Payment History** with filters and pagination; **My Account** (profile and password)
+### Order workflow
 
-### Admin portal
-- **Dashboard**: KPI tiles, 14-day order chart, pipeline by status, "Needs attention", recent activity
-- **Orders Kanban** with five columns: New Orders, Under Review, In Progress, Completed, Rejected / On Hold
-  - Drag and drop with valid/invalid drop targets highlighted; the board updates immediately and rolls back on error
-  - Dropping on **Completed** opens a checklist (licenses verified, bank email verified) and requires the **manually entered verified bank account**, a profile, and optionally a payment schedule
-  - Dropping on **Rejected / On Hold** requires a reason (quick-pick chips); the customer is emailed
-  - Cards show ID, name, email, phone, document status, profile, masked account, hold reason, date, reviewer avatar, note count, and an aging badge once a status is 3+ days old
-  - Column menu: sort newest/oldest, collapse
-  - Search, profile, date range and more filters (reviewer, document status), all kept in the URL
-  - **Table View** with sorting, pagination, and bulk move/assign
-- **Order drawer** with Overview / Account & Setup / Activity tabs, keyboard shortcuts (Esc, ← →) and copy buttons
-  - Overview: customer info, license viewer (zoom/rotate, Verify / Reject with reason), processing stepper, reviewer and profile assignment, notes
-  - Account & Setup: bank account (encrypted, audited reveal), profile assignment, payment schedule, wallets (add, verify, link), recent transactions
-  - Activity: complete audit timeline
-- Pages for **Customers**, **Profiles** (CRUD), **Bank Accounts**, **Payment Schedules** ("Queue next" payment), **Wallets** (verify ownership), **Payments** (create → authorize → complete/fail/cancel), **Audit Logs**, **Settings** (team and roles)
+1. An Admin creates a New order with an account name, an existing customer as owner, address, phone, email, password, SSN, and images of both sides of the driver’s license. 2FA is optional.
+2. An Admin moves the card to In Progress using the information saved on the order.
+3. A Creator opens the In Progress card, uses the supplied information to open the bank account outside AccountFlow, and enters the bank details to complete the order.
 
-### Roles
+Creators can review the documents and add notes while an order is In Progress. Admins retain access to the full board, account management, payment schedules, wallets, payments, and audit logs.
 
-| Capability | Admin | Reviewer | Customer |
-|---|:-:|:-:|:-:|
-| View board, review documents, add notes, assign reviewer, move orders (not to Completed) | ✅ | ✅ | – |
-| Complete orders, enter bank details, reveal account numbers | ✅ | – | own only (reveal) |
-| Profiles, schedules, wallets, transactions, staff, audit log | ✅ | read-only (no audit log) | – |
-| Submit and track own orders | – | – | ✅ |
+The workflow migration moves existing Reviewer memberships to Creator and preserves customer records. Customer login, registration, and portal routes are disabled. Their implementation is kept for later reactivation.
 
 ---
+
+Both address fields search saved addresses and send the search text to the ArcGIS suggestion endpoint without an API key. Set the server-side GEOAPIFY_API_KEY to use Geoapify for suggestions. [ArcGIS suggest documentation](https://developers.arcgis.com/rest/geocode/suggest/)
 
 ## Security design
 
 - **Passwords**: bcrypt (cost 12); login timing is the same whether or not the user exists; rate-limited auth endpoints
 - **Sessions**: short-lived JWTs. The user is reloaded on every request, so deactivation and role changes apply immediately
-- **No mailbox credentials**: email ownership is proven with a one-time code (HMAC-hashed, 10-minute expiry, 5 attempts, resend cooldown) plus a signed 2-hour token tied to the user and email
+- **Order passwords**: encrypted with AES-256-GCM. Admins can reveal them, and Creators can reveal passwords set by an Admin while the order is In Progress. Reveals are audited and served with `no-store`.
 - **Bank account numbers**: AES-256-GCM encrypted; only the last 4 digits are kept in plain text; every reveal is audit-logged and served with `no-store`
 - **Wallets**: public addresses only, validated per network; input that looks like a private key or seed phrase is rejected; transfers only go to **verified** wallets owned by the account holder
-- **Documents**: stored in MySQL BLOBs; file type detected from the file's contents (magic bytes); size-limited; served only to the owner or staff with `nosniff`, `no-store` and a locked-down CSP. Other users get a 404, so document IDs can't be probed
+- **Documents**: stored in MySQL BLOBs; file type detected from the file's contents (magic bytes); size-limited; served to Admins and to Creators while the order is In Progress with `nosniff`, `no-store` and a locked-down CSP. Other users get a 404, so document IDs can't be probed
 - **Validation**: Zod on every request body and query, ABA routing-number checksum, phone normalisation, enforced status transitions (Completed is final)
 - **Audit log**: logins (including failures), status changes, document reviews, bank account changes and reveals, profile/schedule/wallet/transaction actions and staff changes, each with actor, time and IP
 - **HTTP**: Helmet security headers, CORS allow-list, JSON body limit, uniform error responses (no stack traces)
@@ -188,8 +180,8 @@ NODE_ENV=production npm start   # serves the API and the built client on PORT
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /login`, `GET/PATCH /me`, `POST /change-password`, `POST /verify-email/request`, `POST /verify-email/confirm` |
-| Customer | `POST /api/customer/bank-email/request`, `/confirm` · `GET/POST /orders` (multipart) · `GET /orders/:id` · `PUT /orders/:id/documents` · `GET /overview` · `GET /transactions` · `POST /bank-accounts/:id/reveal` |
-| Documents | `GET /api/documents/:id` (owner or staff) |
+| Customer (disabled) | `POST /api/customer/bank-email/request`, `/confirm` · `GET/POST /orders` (multipart) · `GET /orders/:id` · `PUT /orders/:id/documents` · `GET /overview` · `GET /transactions` · `POST /bank-accounts/:id/reveal` |
+| Documents | `GET /api/documents/:id` (Admin or Creator for In Progress orders) |
 | Admin orders | `GET/POST /api/admin/orders` · `GET/PATCH /orders/:id` · `PATCH /orders/:id/status` · `POST /orders/:id/notes` · `PUT /orders/:id/documents` · `PUT /orders/:id/bank-account` · `PATCH /admin/documents/:id` |
 | Admin management | `GET /stats` · `GET /customers` · `GET/POST /staff` · `PATCH /users/:id/status` · `GET/POST/PATCH/DELETE /profiles` · `GET /bank-accounts` · `POST /bank-accounts/:id/reveal` · `PUT /bank-accounts/:id/profile` · `PUT /bank-accounts/:id/schedule` · `GET /payment-schedules` · `POST /payment-schedules/:id/generate` · `GET/POST/PATCH/DELETE /wallets` · `PATCH /wallets/:id/verify` · `GET/POST /transactions` · `POST /transactions/:id/{authorize,complete,fail,cancel}` · `GET /audit-logs` |
 

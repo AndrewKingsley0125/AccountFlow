@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { customerPortalEnabled } from '@/lib/features';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
@@ -8,8 +9,8 @@ import { AuthLayout } from './AuthLayout';
 
 const DEMO = [
   { label: 'Admin', email: 'admin@accountflow.dev', password: 'Admin@12345' },
-  { label: 'Reviewer', email: 'reviewer@accountflow.dev', password: 'Reviewer@123' },
-  { label: 'Customer', email: 'john.doe@example.com', password: 'Customer@123' },
+  { label: 'Creator', email: 'reviewer@accountflow.dev', password: 'Reviewer@123' },
+  ...(customerPortalEnabled ? [{ label: 'Customer', email: 'john.doe@example.com', password: 'Customer@123' }] : []),
 ];
 
 export default function LoginPage() {
@@ -29,7 +30,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       const user = await login(email, password);
-      const staff = user.roles.some((r) => r === 'ADMIN' || r === 'REVIEWER');
+      const staff = user.roles.some((r) => r === 'ADMIN' || r === 'CREATOR');
       const from = (location.state as { from?: string } | null)?.from;
       const allowed = from && (staff ? from.startsWith('/admin') : from.startsWith('/portal'));
       navigate(allowed ? from : staff ? '/admin' : user.emailVerifiedAt ? '/portal' : '/verify-email', { replace: true });
@@ -66,14 +67,14 @@ export default function LoginPage() {
           Sign in
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-500">
+      {customerPortalEnabled && <p className="mt-6 text-center text-sm text-slate-500">
         New to AccountFlow?{' '}
         <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700">
           Create an account
         </Link>
-      </p>
+      </p>}
 
-      {import.meta.env.DEV && (
+      {import.meta.env.DEV && import.meta.env.VITE_DEMO_ACCOUNTS === 'true' && (
         <div className="mt-8 rounded-xl border border-dashed border-slate-300 p-4">
           <p className="mb-2 text-[12px] font-medium uppercase tracking-wide text-slate-500">Demo accounts (development)</p>
           <div className="flex flex-wrap gap-2">
@@ -85,6 +86,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setEmail(d.email);
                   setPassword(d.password);
+                  setError('');
                 }}
               >
                 {d.label}

@@ -19,6 +19,9 @@
     "db:reset": "npm run db:reset -w server",
     "db:studio": "npm run db:studio -w server"
   },
+  "engines": {
+    "node": ">=20 <23"
+  },
   "devDependencies": {
     "concurrently": "^9.1.0"
   },

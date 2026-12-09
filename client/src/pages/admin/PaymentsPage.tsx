@@ -18,7 +18,7 @@ interface Summary {
 function NewTransactionModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
   const { data: accounts = [] } = useQuery({
     queryKey: ['bank-accounts', ''],
-    queryFn: () => unwrap(api.get<{ accounts: (BankAccount & { owner: { id: number; fullName: string } })[] }>('/admin/bank-accounts')).then((d) => d.accounts),
+    queryFn: () => unwrap(api.get<{ accounts: (BankAccount & { owner: { id: number; fullName: string } | null })[] }>('/admin/bank-accounts')).then((d) => d.accounts),
     enabled: open,
   });
   const { data: wallets = [] } = useQuery({
@@ -76,7 +76,7 @@ function NewTransactionModal({ open, onClose, onDone }: { open: boolean; onClose
         <Field label="Bank account" required>
           <select className="input" value={form.bankAccountId} onChange={(e) => setForm({ ...form, bankAccountId: e.target.value, walletId: '' })}>
             <option value="">Select…</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.owner.fullName} · {a.bankName} ****{a.accountLast4}</option>)}
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.owner?.fullName ?? a.accountHolderName} · {a.bankName} ****{a.accountLast4}</option>)}
           </select>
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -219,7 +219,7 @@ export default function PaymentsPage() {
                   <tr key={t.id}>
                     <Td className="font-mono text-[12.5px] text-slate-700">{t.reference}</Td>
                     <Td>
-                      <p className="font-medium text-slate-800">{t.bankAccount.owner.fullName}</p>
+                      <p className="font-medium text-slate-800">{t.bankAccount.owner?.fullName ?? t.bankAccount.accountHolderName}</p>
                       <p className="text-[12px] text-slate-500">{t.bankAccount.bankName} ****{t.bankAccount.accountLast4}</p>
                     </Td>
                     <Td>

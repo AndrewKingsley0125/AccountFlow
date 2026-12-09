@@ -56,7 +56,7 @@ export const toOrderCard = ({ _count, customer, ...o }: OrderCardRow) => ({
   // `fullName` is the name THIS bank account is opened under; the owner is the registered customer.
   ownerName: customer?.fullName ?? null,
   ownerEmail: customer?.email ?? null,
-  documentStatus: summarizeDocuments(o.documents),
+  documentStatus: summarizeDocuments(o.documents, o.customerId === null),
   noteCount: _count.notes,
 });
 
@@ -113,7 +113,7 @@ export const transactionSelect = {
   authorizedAt: true,
   createdAt: true,
   bankAccount: {
-    select: { id: true, bankName: true, accountLast4: true, owner: { select: { id: true, fullName: true, email: true } } },
+    select: { id: true, bankName: true, accountHolderName: true, accountLast4: true, owner: { select: { id: true, fullName: true, email: true } } },
   },
   wallet: { select: { id: true, label: true, network: true, address: true } },
   createdBy: { select: { id: true, fullName: true } },

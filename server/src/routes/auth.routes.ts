@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
+import { customerPortalEnabled } from '../config';
 import { prisma } from '../lib/prisma';
-import { badRequest, conflict, parse, unauthorized } from '../lib/errors';
+import { badRequest, conflict, notFound, parse, unauthorized } from '../lib/errors';
 import { audit, actorOf } from '../lib/audit';
 import { authenticate, loadAuthUser, signAccessToken } from '../middleware/auth';
 import { changePasswordSchema, codeField, loginSchema, registerSchema, updateMeSchema } from '../schemas';
@@ -28,6 +29,7 @@ async function publicUser(id: number) {
 }
 
 authRouter.post('/register', authLimiter, async (req, res) => {
+  if (!customerPortalEnabled) throw notFound('Route');
   const body = parse(registerSchema, req.body);
   const exists = await prisma.user.findUnique({ where: { email: body.email }, select: { id: true } });
   if (exists) throw conflict('An account with this email already exists');
@@ -58,6 +60,7 @@ authRouter.post('/login', authLimiter, async (req, res) => {
   }
   if (!user.isActive) throw unauthorized('This account has been disabled. Contact support.');
 
+  if (!(await loadAuthUser(user.id))) throw unauthorized('This account has been disabled. Contact support.');
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   await audit({ actorId: user.id, ip: req.ip ?? null, action: 'auth.login', entityType: 'User', entityId: user.id });
   res.json({ token: signAccessToken(user.id), user: await publicUser(user.id) });

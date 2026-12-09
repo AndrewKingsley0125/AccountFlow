@@ -44,6 +44,13 @@ export const registerSchema = z.object({
   phone: phoneField.optional(),
 });
 
+export const customerInfoSchema = z.object({
+  fullName: nameField,
+  email: emailField,
+  phone: phoneField.nullable().optional(),
+  telegramId: trimmed(1, 64, 'Telegram ID').regex(/^(?:-?\d+|@?[A-Za-z0-9_]+)$/, 'Enter a Telegram ID or username').nullable().optional(),
+}).strict();
+
 export const loginSchema = z.object({
   email: emailField,
   password: z.string().min(1, 'Password is required').max(200),
@@ -78,10 +85,19 @@ export const customerOrderSchema = orderFieldsSchema.extend({
   password: orderSecretField,
 });
 
-export const adminCreateOrderSchema = orderFieldsSchema.extend({
-  customerId: z.coerce.number().int().positive('Select a customer'),
-  password: orderSecretField.optional(),
-});
+export const adminCreateOrderSchema = z.object({
+  fullName: nameField,
+  customerId: z.coerce.number().int().positive('Select an owner'),
+  address: trimmed(3, 255, 'Address'),
+  bankEmail: emailField,
+  recoveryPhone: phoneField,
+  password: z.string({ required_error: 'Password is required' }).max(200)
+    .refine((value) => value.trim().length > 0, 'Password is required'),
+  twoFactor: z.string().trim().max(200).optional(),
+  ssn: z.string({ required_error: 'SSN is required' }).trim()
+    .regex(/^(?:\d{9}|\d{3}-\d{2}-\d{4})$/, 'Enter a 9-digit SSN')
+    .transform((value) => value.replace(/-/g, '')),
+}).strict();
 
 export const orderStatusEnum = z.enum(['NEW', 'UNDER_REVIEW', 'IN_PROGRESS', 'COMPLETED', 'ON_HOLD', 'REJECTED']);
 
@@ -129,7 +145,7 @@ export const statusChangeSchema = z.object({
       schedule: scheduleSchema.optional(),
     })
     .optional(),
-});
+}).strict();
 
 export const orderPatchSchema = z.object({
   reviewerId: z.number().int().positive().nullable().optional(),
@@ -171,7 +187,7 @@ export const staffSchema = z.object({
   fullName: nameField,
   email: emailField,
   password: passwordField,
-  role: z.enum(['ADMIN', 'REVIEWER']),
+  role: z.enum(['ADMIN', 'CREATOR']),
 });
 
 export const paginationSchema = z.object({

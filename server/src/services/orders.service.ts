@@ -4,9 +4,10 @@ import { prisma, type Db } from '../lib/prisma';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { audit } from '../lib/audit';
 import { encrypt } from '../lib/crypto';
-import { STATUS_LABEL, TRANSITIONS, summarizeDocuments, toDateOnly } from '../lib/domain';
+import { STATUS_LABEL, TRANSITIONS, toDateOnly } from '../lib/domain';
 import type { PreparedFile } from '../lib/files';
 import { sendMail } from '../lib/mailer';
+import { customerPortalEnabled } from '../config';
 import type { bankAccountSchema, scheduleSchema } from '../schemas';
 
 type Actor = { actorId: number | null; ip: string | null };
@@ -20,12 +21,15 @@ async function nextOrderNumber(db: Db) {
 }
 
 export interface CreateOrderInput {
-  customerId: number;
+  customerId?: number;
   fullName: string;
-  bankEmail: string;
-  bankEmailVerifiedAt: Date | null;
-  recoveryPhone: string;
+  bankEmail?: string;
+  bankEmailVerifiedAt?: Date | null;
+  recoveryPhone?: string;
   secret?: string;
+  address?: string;
+  twoFactor?: string;
+  ssn?: string;
   additionalInfo?: string;
   profileId?: number;
   files: Partial<Record<DocumentType, PreparedFile>>;
@@ -36,6 +40,13 @@ export async function createOrder(input: CreateOrderInput, actor: Actor) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       return await prisma.$transaction(async (tx) => {
+        if (input.source === 'admin') {
+          const owner = await tx.user.findFirst({
+            where: { id: input.customerId, roles: { some: { role: { name: 'CUSTOMER' } } } },
+            select: { id: true },
+          });
+          if (!owner) throw badRequest('Select an existing customer as the owner');
+        }
         const orderNumber = await nextOrderNumber(tx);
         const order = await tx.order.create({
           data: {
@@ -46,6 +57,10 @@ export async function createOrder(input: CreateOrderInput, actor: Actor) {
             bankEmailVerifiedAt: input.bankEmailVerifiedAt,
             recoveryPhone: input.recoveryPhone,
             secretEnc: input.secret ? encrypt(input.secret) : null,
+            credentialsSetAt: input.source === 'admin' && input.secret ? new Date() : null,
+            address: input.address,
+            twoFactorEnc: input.twoFactor ? encrypt(input.twoFactor) : null,
+            ssnEnc: input.ssn ? encrypt(input.ssn) : null,
             additionalInfo: input.additionalInfo?.trim() || null,
             profileId: input.profileId,
             history: { create: { toStatus: 'NEW', changedById: actor.actorId, reason: `Submitted via ${input.source} portal` } },
@@ -84,7 +99,7 @@ export async function replaceDocuments(orderId: number, files: Partial<Record<Do
 
 export async function upsertBankAccount(
   db: Db,
-  order: { id: number; customerId: number },
+  order: { id: number; customerId: number | null },
   data: Omit<BankAccountInput, 'accountNumber'> & { accountNumber?: string },
   actor: Actor,
 ) {
@@ -152,11 +167,12 @@ export async function changeStatus(orderId: number, input: StatusChangeInput, ac
   const result = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
       where: { id: orderId },
-      include: { documents: { select: { type: true, status: true } }, bankAccount: { select: { id: true } }, customer: { select: { email: true } } },
+      include: { customer: { select: { email: true } } },
     });
     if (!order) throw notFound('Order');
     const from = order.status;
     const to = input.status;
+    if (!actor.isAdmin && (from !== 'IN_PROGRESS' || to !== 'COMPLETED')) throw forbidden('Creators can complete In Progress orders');
     if (from === to) return { order, changed: false };
 
     if (!TRANSITIONS[from].includes(to)) {
@@ -166,22 +182,8 @@ export async function changeStatus(orderId: number, input: StatusChangeInput, ac
       throw badRequest(`A reason is required to mark an order as ${STATUS_LABEL[to]}`);
     }
 
-    if (to === 'COMPLETED') {
-      if (!actor.isAdmin) throw forbidden('Only administrators can complete orders');
-      if (summarizeDocuments(order.documents) !== 'VERIFIED')
-        throw badRequest("Both sides of the driver's license must be verified before completing");
-      if (!order.bankEmailVerifiedAt) throw badRequest('The bank registration email has not been verified by the customer');
-
-      let bankAccountId = order.bankAccount?.id;
-      if (input.completion?.bankAccount) {
-        bankAccountId = (await upsertBankAccount(tx, order, input.completion.bankAccount, actor)).id;
-      }
-      if (!bankAccountId) throw badRequest('Enter the verified bank account details to complete this order');
-      if (input.completion?.schedule) await upsertSchedule(tx, bankAccountId, input.completion.schedule, actor);
-    }
-
     const updated = await tx.order.update({
-      where: { id: orderId },
+      where: { id: orderId, status: from },
       data: {
         status: to,
         statusChangedAt: new Date(),
@@ -189,6 +191,14 @@ export async function changeStatus(orderId: number, input: StatusChangeInput, ac
         history: { create: { fromStatus: from, toStatus: to, reason: input.reason?.trim() || null, changedById: actor.actorId } },
       },
     });
+    if (to === 'COMPLETED') {
+      if (!input.completion?.bankAccount) throw badRequest('Enter the bank account details to complete this order');
+      const account = await upsertBankAccount(tx, order, input.completion.bankAccount, actor);
+      if (input.completion.schedule) {
+        if (!actor.isAdmin) throw forbidden('Only administrators can configure payment schedules');
+        await upsertSchedule(tx, account.id, input.completion.schedule, actor);
+      }
+    }
     await audit(
       { ...actor, action: 'order.status_changed', entityType: 'Order', entityId: orderId, metadata: { from, to, reason: input.reason ?? null } },
       tx,
@@ -196,11 +206,11 @@ export async function changeStatus(orderId: number, input: StatusChangeInput, ac
     return { order: { ...updated, customer: order.customer }, changed: true };
   });
 
-  if (result.changed) {
+  if (customerPortalEnabled && result.changed && result.order.customer) {
     const o = result.order;
     const reasonLine = o.holdReason ? `\nReason: ${o.holdReason}` : '';
     void sendMail({
-      to: o.customer.email,
+      to: result.order.customer.email,
       subject: `Order ${o.orderNumber} is now ${STATUS_LABEL[o.status]}`,
       text: `Your bank account order ${o.orderNumber} has moved to "${STATUS_LABEL[o.status]}".${reasonLine}\n\nSign in to AccountFlow to see the details.`,
     });

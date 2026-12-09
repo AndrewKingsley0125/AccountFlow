@@ -120,7 +120,7 @@ async function main() {
 
   const [adminRole, reviewerRole, customerRole] = await Promise.all([
     prisma.role.create({ data: { name: 'ADMIN', description: 'Full access to all orders, accounts and settings' } }),
-    prisma.role.create({ data: { name: 'REVIEWER', description: 'Reviews orders and documents; cannot complete orders or move funds' } }),
+    prisma.role.create({ data: { name: 'CREATOR', description: 'Processes in-progress orders and records completed bank accounts' } }),
     prisma.role.create({ data: { name: 'CUSTOMER', description: 'Customer portal access' } }),
   ]);
 
@@ -392,7 +392,7 @@ async function main() {
   console.log(`✅ Seeded ${specs.length} orders, ${walletCount} wallets, ${txnCount} transactions, ${audits.length} audit entries.`);
   console.log('\n   Sign in with:');
   console.log('   Admin     admin@accountflow.dev      / Admin@12345');
-  console.log('   Reviewer  reviewer@accountflow.dev   / Reviewer@123');
+  console.log('   Creator    reviewer@accountflow.dev   / Reviewer@123');
   console.log('   Customer  john.doe@example.com       / Customer@123');
 }
 

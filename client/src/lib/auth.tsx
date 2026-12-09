@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, tokenStore } from './api';
+import { customerDirectoryQuery } from './queries';
 import type { Role, User, VerificationIssued } from '@/types';
 
 interface AuthState {
@@ -59,9 +60,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return data;
   }, []);
 
+  const isAdmin = !!user?.roles.includes('ADMIN');
+  useEffect(() => {
+    if (isAdmin) void qc.prefetchQuery(customerDirectoryQuery);
+  }, [isAdmin, qc]);
+
   const value = useMemo<AuthState>(() => {
     const hasRole = (...roles: Role[]) => !!user?.roles.some((r) => roles.includes(r));
-    return { user, loading, login, register, logout, setUser, hasRole, isStaff: hasRole('ADMIN', 'REVIEWER') };
+    return { user, loading, login, register, logout, setUser, hasRole, isStaff: hasRole('ADMIN', 'CREATOR') };
   }, [user, loading, login, register, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

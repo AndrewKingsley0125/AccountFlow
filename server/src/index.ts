@@ -1,6 +1,7 @@
 import { config } from './config';
 import { createApp } from './app';
 import { prisma } from './lib/prisma';
+import { bootstrap } from './lib/bootstrap';
 
 async function main() {
   try {
@@ -9,6 +10,16 @@ async function main() {
     console.error('❌ Could not connect to MySQL. Check DATABASE_URL in server/.env and that MySQL is running.');
     console.error(err instanceof Error ? err.message : err);
     process.exit(1);
+  }
+
+  try {
+    await bootstrap();
+  } catch (err) {
+    console.error('Bootstrap failed:', err instanceof Error ? err.message : err);
+    if (config.isProd) {
+      await prisma.$disconnect();
+      process.exit(1);
+    }
   }
 
   const app = createApp();

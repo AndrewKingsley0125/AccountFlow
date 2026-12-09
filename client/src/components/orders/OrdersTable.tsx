@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { Avatar, Button, EmptyState, Pagination, StatusBadge, Table, Td, Th } from '@/components/ui';
 import { formatDate, formatPhone } from '@/lib/format';
+import { useAuth } from '@/lib/auth';
 import { DOC_META, STATUS_META, TRANSITIONS } from '@/lib/status';
 import type { OrderCard, OrderStatus, User } from '@/types';
 
@@ -36,7 +37,9 @@ export function OrdersTable({
 
   const selectedOrders = orders.filter((o) => selected.has(o.id));
   // Bulk status: only statuses every selected order can move to (and not Completed/Hold, which need extra input).
-  const bulkTargets = (['IN_PROGRESS', 'NEW'] as OrderStatus[]).filter((s) => selectedOrders.length > 0 && selectedOrders.every((o) => TRANSITIONS[o.status].includes(s)));
+  const { hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
+  const bulkTargets = (isAdmin ? ['IN_PROGRESS', 'NEW'] as OrderStatus[] : []).filter((s) => selectedOrders.length > 0 && selectedOrders.every((o) => TRANSITIONS[o.status].includes(s)));
 
   const head = (key: SortKey, label: string) => (
     <Th>
@@ -59,7 +62,7 @@ export function OrdersTable({
 
   return (
     <div className="card overflow-hidden">
-      {selected.size > 0 && (
+      {isAdmin && selected.size > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-brand-100 bg-brand-50 px-4 py-2.5 text-[13px]">
           <span className="font-medium text-brand-800">{selected.size} selected</span>
           <select className="input h-8 w-auto py-0 text-[13px]" disabled={busy || !bulkTargets.length} value="" onChange={(e) => e.target.value && run(() => onBulkStatus([...selected], e.target.value as OrderStatus))}>
@@ -71,7 +74,7 @@ export function OrdersTable({
             ))}
           </select>
           <select className="input h-8 w-auto py-0 text-[13px]" disabled={busy} value="" onChange={(e) => e.target.value && run(() => onBulkAssign([...selected], Number(e.target.value)))}>
-            <option value="">Assign reviewer…</option>
+            <option value="">Assign staff…</option>
             {staff.filter((s) => s.isActive).map((s) => (
               <option key={s.id} value={s.id}>
                 {s.fullName}
@@ -86,7 +89,7 @@ export function OrdersTable({
       <Table
         head={
           <tr>
-            <Th className="w-10">
+            {isAdmin && <Th className="w-10">
               <input
                 type="checkbox"
                 aria-label="Select page"
@@ -98,14 +101,14 @@ export function OrdersTable({
                   return n;
                 })}
               />
-            </Th>
+            </Th>}
             {head('orderNumber', 'Order')}
             {head('fullName', 'Account name')}
             <Th>Owner</Th>
             <Th>Phone</Th>
             {head('status', 'Status')}
             <Th>Documents</Th>
-            <Th>Reviewer</Th>
+            <Th>Assignee</Th>
             {head('createdAt', 'Submitted')}
           </tr>
         }
@@ -115,7 +118,7 @@ export function OrdersTable({
           const doc = DOC_META[o.documentStatus];
           return (
             <tr key={o.id} className={clsx('cursor-pointer hover:bg-slate-50/80', selected.has(o.id) && 'bg-brand-50/40')} onClick={() => onOpen(o.id)}>
-              <Td>
+              {isAdmin && <Td>
                 <input
                   type="checkbox"
                   aria-label={`Select ${o.orderNumber}`}
@@ -128,7 +131,7 @@ export function OrdersTable({
                     return n;
                   })}
                 />
-              </Td>
+              </Td>}
               <Td className="font-semibold text-slate-900">{o.orderNumber}</Td>
               <Td>
                 <p className="font-medium text-slate-800">{o.fullName}</p>

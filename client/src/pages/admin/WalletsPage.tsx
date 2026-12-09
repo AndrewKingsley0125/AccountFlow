@@ -6,7 +6,8 @@ import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { NETWORK_LABEL, formatDate, maskAddress } from '@/lib/format';
 import { Badge, Button, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
-import type { User, Wallet, WalletNetwork } from '@/types';
+import { CustomerPicker } from '@/components/CustomerPicker';
+import type { Wallet, WalletNetwork } from '@/types';
 
 interface Row extends Wallet {
   owner: { id: number; fullName: string; email: string };
@@ -15,12 +16,6 @@ interface Row extends Wallet {
 }
 
 function AddWalletModal({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
-  const [search, setSearch] = useState('');
-  const { data: customers = [] } = useQuery({
-    queryKey: ['customers-picker', search],
-    queryFn: () => unwrap(api.get<{ customers: (User & { counts: { bankAccounts: number } })[] }>('/admin/customers', { params: { search: search || undefined } })).then((d) => d.customers),
-    enabled: open,
-  });
   const [ownerId, setOwnerId] = useState<number | null>(null);
   const [form, setForm] = useState<{ label: string; network: WalletNetwork; address: string }>({ label: 'Primary wallet', network: 'ETHEREUM', address: '' });
   const [error, setError] = useState('');
@@ -60,12 +55,7 @@ function AddWalletModal({ open, onClose, onDone }: { open: boolean; onClose: () 
     >
       <div className="space-y-4">
         <Field label="Customer" required>
-          <input className="input mb-2" placeholder="Search customers…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select className="input" size={5} value={ownerId ?? ''} onChange={(e) => setOwnerId(Number(e.target.value))}>
-            {customers.map((c) => (
-              <option key={c.id} value={c.id}>{c.fullName} · {c.email}</option>
-            ))}
-          </select>
+          <CustomerPicker value={ownerId} onChange={setOwnerId} label="Wallet owner" />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Label">

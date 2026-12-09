@@ -14,6 +14,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsLeftRight, MoreHorizontal } from 'lucide-react';
+import { useAuth } from '@/lib/auth';
 import { COLUMNS, TONE, canMove, columnOf, type ColumnId } from '@/lib/status';
 import { Skeleton } from '@/components/ui';
 import type { OrderCard } from '@/types';
@@ -94,8 +95,9 @@ function Column({
     () => [...orders].sort((a, b) => (sort === 'new' ? 1 : -1) * (+new Date(b.createdAt) - +new Date(a.createdAt))),
     [orders, sort],
   );
+  const { hasRole } = useAuth();
   const isSource = activeOrder && columnOf(activeOrder.status) === col.id;
-  const valid = activeOrder && !isSource && canMove(activeOrder.status, col.id);
+  const valid = activeOrder && !isSource && (hasRole('ADMIN') || col.id === 'COMPLETED') && canMove(activeOrder.status, col.id);
   const invalid = activeOrder && !isSource && !valid;
 
   if (collapsed) {
@@ -158,6 +160,8 @@ export function KanbanBoard({
   onOpen: (id: number) => void;
   onMove: (order: OrderCard, column: ColumnId) => void;
 }) {
+  const { hasRole } = useAuth();
+  const columns = hasRole('ADMIN') ? COLUMNS : COLUMNS.filter((column) => column.id === 'IN_PROGRESS' || column.id === 'COMPLETED');
   const [active, setActive] = useState<OrderCard | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -182,7 +186,7 @@ export function KanbanBoard({
   return (
     <DndContext sensors={sensors} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setActive(null)}>
       <div className="scrollbar-thin -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-0 sm:px-0">
-        {COLUMNS.map((col) => (
+        {columns.map((col) => (
           <Column key={col.id} col={col} orders={grouped[col.id]} activeOrder={active} selectedId={selectedId} onOpen={onOpen} loading={loading} />
         ))}
       </div>

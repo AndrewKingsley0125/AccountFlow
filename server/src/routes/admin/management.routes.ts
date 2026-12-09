@@ -1,4 +1,7 @@
 import { Router } from 'express';
+import { randomBytes } from 'node:crypto';
+import rateLimit from 'express-rate-limit';
+import { config } from '../../config';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -8,7 +11,7 @@ import { audit, actorOf } from '../../lib/audit';
 import { decrypt, randomReference } from '../../lib/crypto';
 import { isValidWalletAddress, looksLikeSecret, nextPaymentDate, toDateOnly } from '../../lib/domain';
 import { requireRole } from '../../middleware/auth';
-import { paginationSchema, scheduleSchema, staffSchema, transactionSchema, walletSchema, walletVerifySchema } from '../../schemas';
+import { customerInfoSchema, paginationSchema, scheduleSchema, staffSchema, transactionSchema, walletSchema, walletVerifySchema } from '../../schemas';
 import { upsertSchedule } from '../../services/orders.service';
 import {
   bankAccountSafeSelect,
@@ -21,9 +24,64 @@ import {
 
 export const managementRouter = Router();
 const adminOnly = requireRole('ADMIN');
+const addressLimiter = rateLimit({ windowMs: 60_000, limit: 90, standardHeaders: 'draft-7', legacyHeaders: false });
+const addressSearch = z.object({ query: z.string().trim().min(3).max(255), kind: z.enum(['order', 'bank']) });
+const geoapifyResults = z.object({ results: z.array(z.object({ formatted: z.string().trim().min(1).max(255) })) });
+const arcgisResults = z.object({ suggestions: z.array(z.object({
+  text: z.string().trim().min(1).max(255),
+  isCollection: z.boolean().optional(),
+})) });
+
+managementRouter.post('/addresses/search', addressLimiter, async (req, res) => {
+  const { query, kind } = parse(addressSearch, req.body);
+  if (kind === 'order' && !req.user!.roles.includes('ADMIN')) throw forbidden();
+
+  const words = query.split(/[\s,]+/).filter(Boolean);
+  res.setHeader('Cache-Control', 'no-store');
+  if (!words.length) return res.json({ addresses: [], provider: null, unavailable: false });
+  const saved = kind === 'order'
+    ? (await prisma.order.findMany({
+      where: { address: { not: null }, AND: words.map((word) => ({ address: { contains: word } })) },
+      select: { address: true }, distinct: ['address'], take: 6,
+    })).flatMap(({ address }) => address ? [address] : [])
+    : (await prisma.bankAccount.findMany({
+      where: { bankAddress: { not: null }, AND: words.map((word) => ({ bankAddress: { contains: word } })) },
+      select: { bankAddress: true }, distinct: ['bankAddress'], take: 6,
+    })).flatMap(({ bankAddress }) => bankAddress ? [bankAddress] : []);
+
+  const apiKey = config.GEOAPIFY_API_KEY;
+  const provider = apiKey ? 'geoapify' : 'arcgis';
+  let external: string[] = [];
+  let unavailable = false;
+  if (saved.length < 6) {
+    const url = apiKey
+      ? new URL('https://api.geoapify.com/v1/geocode/autocomplete')
+      : new URL('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/suggest');
+    url.search = new URLSearchParams(apiKey
+      ? { text: query, format: 'json', lang: 'en', limit: '6', apiKey }
+      : { text: query, f: 'json', maxSuggestions: '6' }).toString();
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(4000) });
+      if (!response.ok) throw new Error('Address provider returned an error');
+      const payload: unknown = await response.json();
+      if (apiKey) {
+        const parsed = geoapifyResults.parse(payload);
+        external = parsed.results.map(({ formatted }) => formatted);
+      } else {
+        const parsed = arcgisResults.parse(payload);
+        external = parsed.suggestions.filter((item) => !item.isCollection).map(({ text }) => text);
+      }
+    } catch {
+      unavailable = true;
+    }
+  }
+
+  const newAddresses = [...new Set(external)].filter((address) => !saved.includes(address)).slice(0, 6 - saved.length);
+  res.json({ addresses: [...saved, ...newAddresses], provider: newAddresses.length ? provider : null, unavailable });
+});
 
 // ── Dashboard stats ──────────────────────────────────────────────
-managementRouter.get('/stats', async (_req, res) => {
+managementRouter.get('/stats', adminOnly, async (_req, res) => {
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 13));
@@ -87,29 +145,99 @@ managementRouter.get('/stats', async (_req, res) => {
 });
 
 // ── Customers & staff ────────────────────────────────────────────
-managementRouter.get('/customers', async (req, res) => {
+const customerOnly = {
+  roles: { some: { role: { name: 'CUSTOMER' } }, none: { role: { name: { in: ['ADMIN', 'CREATOR'] } } } },
+} satisfies Prisma.UserWhereInput;
+
+const customerSelect = { ...userPublicSelect, telegramId: true } satisfies Prisma.UserSelect;
+const customerCounts = { orders: true, bankAccounts: true, wallets: true } satisfies Prisma.UserCountOutputTypeSelect;
+
+managementRouter.get('/customer-directory', adminOnly, async (_req, res) => {
+  const customers = await prisma.user.findMany({
+    where: customerOnly,
+    orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+    select: { id: true, fullName: true, email: true },
+  });
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ customers });
+});
+
+managementRouter.get('/customers', adminOnly, async (req, res) => {
   const { search } = parse(z.object({ search: z.string().trim().max(100).optional() }), req.query);
   const users = await prisma.user.findMany({
     where: {
-      roles: { some: { role: { name: 'CUSTOMER' } } },
-      ...(search ? { OR: [{ fullName: { contains: search } }, { email: { contains: search } }, { phone: { contains: search } }] } : {}),
+      ...customerOnly,
+      ...(search ? { OR: [
+        { fullName: { contains: search } },
+        { email: { contains: search } },
+        { phone: { contains: search } },
+        { telegramId: { contains: search } },
+      ] } : {}),
     },
     orderBy: { createdAt: 'desc' },
     take: 500,
     select: {
-      ...userPublicSelect,
-      _count: { select: { orders: true, bankAccounts: true, wallets: true } },
+      ...customerSelect,
+      _count: { select: customerCounts },
       orders: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, orderNumber: true, status: true } },
     },
   });
   res.json({
-    customers: users.map(({ _count, orders, ...u }) => ({ ...toPublicUser(u), counts: _count, latestOrder: orders[0] ?? null })),
+    customers: users.map(({ _count, orders, telegramId, ...u }) => ({ ...toPublicUser(u), telegramId, counts: _count, latestOrder: orders[0] ?? null })),
   });
+});
+
+managementRouter.post('/customers', adminOnly, async (req, res) => {
+  const body = parse(customerInfoSchema, req.body);
+  const passwordHash = await bcrypt.hash(randomBytes(32).toString('base64url'), 12);
+  const customer = await prisma.$transaction(async (tx) => {
+    const { telegramId, ...user } = await tx.user.create({
+      data: { ...body, passwordHash, roles: { create: { role: { connect: { name: 'CUSTOMER' } } } } },
+      select: customerSelect,
+    });
+    await audit({ ...actorOf(req), action: 'customer.created', entityType: 'User', entityId: user.id }, tx);
+    return { ...toPublicUser(user), telegramId };
+  });
+  res.status(201).json({ customer });
+});
+
+managementRouter.patch('/customers/:id', adminOnly, async (req, res) => {
+  const id = idParam(req.params.id, 'Customer');
+  const body = parse(customerInfoSchema.partial(), req.body);
+  const customer = await prisma.$transaction(async (tx) => {
+    const where = { id, ...customerOnly };
+    const existing = await tx.user.findUnique({ where, select: { email: true } });
+    if (!existing) throw notFound('Customer');
+
+    const { telegramId, ...user } = await tx.user.update({
+      where: { ...where, email: existing.email },
+      data: { ...body, ...(body.email && body.email !== existing.email ? { emailVerifiedAt: null } : {}) },
+      select: customerSelect,
+    });
+    await audit({ ...actorOf(req), action: 'customer.updated', entityType: 'User', entityId: id }, tx);
+    return { ...toPublicUser(user), telegramId };
+  });
+  res.json({ customer });
+});
+
+managementRouter.delete('/customers/:id', adminOnly, async (req, res) => {
+  const id = idParam(req.params.id, 'Customer');
+  await prisma.$transaction(async (tx) => {
+    const where = { id, ...customerOnly };
+    const customer = await tx.user.findUnique({ where, select: { _count: { select: customerCounts } } });
+    if (!customer) throw notFound('Customer');
+    if (Object.values(customer._count).some((count) => count > 0)) {
+      throw conflict('This customer has linked orders, bank accounts, or wallets. Disable the customer to keep those records.');
+    }
+    await tx.user.delete({ where });
+    await audit({ ...actorOf(req), action: 'customer.deleted', entityType: 'User', entityId: id }, tx);
+  });
+  res.sendStatus(204);
 });
 
 managementRouter.get('/staff', async (_req, res) => {
   const users = await prisma.user.findMany({
-    where: { roles: { some: { role: { name: { in: ['ADMIN', 'REVIEWER'] } } } } },
+    where: { roles: { some: { role: { name: { in: ['ADMIN', 'CREATOR'] } } } } },
     orderBy: { fullName: 'asc' },
     select: userPublicSelect,
   });
@@ -144,17 +272,28 @@ managementRouter.patch('/users/:id/status', adminOnly, async (req, res) => {
 });
 
 // ── Bank accounts ────────────────────────────────────────────────
-managementRouter.get('/bank-accounts', async (req, res) => {
-  const { search } = parse(z.object({ search: z.string().trim().max(100).optional() }), req.query);
+managementRouter.get('/bank-accounts', adminOnly, async (req, res) => {
+  const { search, ownerId } = parse(z.object({
+    search: z.string().trim().max(100).optional(),
+    ownerId: z.coerce.number().int().positive().optional(),
+  }), req.query);
   const accounts = await prisma.bankAccount.findMany({
-    where: search
-      ? { OR: [{ bankName: { contains: search } }, { accountHolderName: { contains: search } }, { accountLast4: { contains: search } }, { owner: { email: { contains: search } } }] }
-      : undefined,
+    where: {
+      ownerId,
+      ...(search && { OR: [
+        { order: { fullName: { contains: search } } },
+        { owner: { fullName: { contains: search } } },
+        { owner: { email: { contains: search } } },
+        { bankName: { contains: search } },
+        { accountHolderName: { contains: search } },
+        { accountLast4: { contains: search } },
+      ] }),
+    },
     orderBy: { createdAt: 'desc' },
     select: {
       ...bankAccountSafeSelect,
       owner: { select: { id: true, fullName: true, email: true } },
-      order: { select: { id: true, orderNumber: true } },
+      order: { select: { id: true, orderNumber: true, fullName: true } },
       _count: { select: { wallets: true, transactions: true } },
     },
   });
@@ -180,7 +319,7 @@ managementRouter.put('/bank-accounts/:id/schedule', adminOnly, async (req, res) 
 });
 
 // ── Payment schedules ────────────────────────────────────────────
-managementRouter.get('/payment-schedules', async (_req, res) => {
+managementRouter.get('/payment-schedules', adminOnly, async (_req, res) => {
   const schedules = await prisma.paymentSchedule.findMany({
     orderBy: { firstPaymentDate: 'asc' },
     include: {
@@ -188,6 +327,7 @@ managementRouter.get('/payment-schedules', async (_req, res) => {
         select: {
           id: true,
           bankName: true,
+          accountHolderName: true,
           accountLast4: true,
           owner: { select: { id: true, fullName: true, email: true } },
           order: { select: { id: true, orderNumber: true } },
@@ -228,7 +368,7 @@ managementRouter.post('/payment-schedules/:id/generate', adminOnly, async (req, 
 });
 
 // ── Wallets ──────────────────────────────────────────────────────
-managementRouter.get('/wallets', async (req, res) => {
+managementRouter.get('/wallets', adminOnly, async (req, res) => {
   const { search } = parse(z.object({ search: z.string().trim().max(120).optional() }), req.query);
   const wallets = await prisma.wallet.findMany({
     where: search ? { OR: [{ address: { contains: search } }, { label: { contains: search } }, { owner: { fullName: { contains: search } } }] } : undefined,
@@ -327,7 +467,7 @@ const txnQuery = paginationSchema.extend({
   bankAccountId: z.coerce.number().int().positive().optional(),
 });
 
-managementRouter.get('/transactions', async (req, res) => {
+managementRouter.get('/transactions', adminOnly, async (req, res) => {
   const q = parse(txnQuery, req.query);
   const where: Prisma.TransactionWhereInput = {
     ...(q.type ? { type: q.type } : {}),

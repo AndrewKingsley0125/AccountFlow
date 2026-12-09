@@ -15,7 +15,7 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const { data: staff = [] } = useStaff();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ fullName: '', email: '', password: '', role: 'REVIEWER' as 'ADMIN' | 'REVIEWER' });
+  const [form, setForm] = useState({ fullName: '', email: '', password: '', role: 'CREATOR' as 'ADMIN' | 'CREATOR' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -26,7 +26,7 @@ export default function SettingsPage() {
       await api.post('/admin/staff', form);
       toast.success(`${form.fullName} added as ${form.role.toLowerCase()}`);
       setOpen(false);
-      setForm({ fullName: '', email: '', password: '', role: 'REVIEWER' });
+      setForm({ fullName: '', email: '', password: '', role: 'CREATOR' });
       void qc.invalidateQueries({ queryKey: qk.staff });
     } catch (err) {
       setErrors(fieldErrors(err));
@@ -58,7 +58,7 @@ export default function SettingsPage() {
           Team & roles
         </SectionTitle>
         <p className="mb-4 text-[13px] text-slate-500">
-          <b>Administrators</b> have full access. <b>Reviewers</b> can review orders and documents, add notes and move orders, but cannot complete orders, edit bank details, manage wallets or move funds.
+          <b>Administrators</b> have full access. <b>Creators</b> can review In Progress orders and complete them by entering bank details.
         </p>
         <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
           {staff.map((s) => (
@@ -100,8 +100,8 @@ export default function SettingsPage() {
             <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </Field>
           <Field label="Role">
-            <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'ADMIN' | 'REVIEWER' })}>
-              <option value="REVIEWER">Reviewer</option>
+            <select className="input" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as 'ADMIN' | 'CREATOR' })}>
+              <option value="CREATOR">Creator</option>
               <option value="ADMIN">Administrator</option>
             </select>
           </Field>

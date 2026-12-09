@@ -1,9 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { config } from '../config';
+import { config, customerPortalEnabled } from '../config';
 import { prisma } from '../lib/prisma';
 import { forbidden, unauthorized } from '../lib/errors';
-import type { RoleName } from '../lib/domain';
+import { STAFF_ROLES, type RoleName } from '../lib/domain';
 
 interface TokenPayload {
   sub: string;
@@ -23,11 +23,13 @@ export async function loadAuthUser(userId: number): Promise<Express.AuthUser | n
     include: { roles: { include: { role: true } } },
   });
   if (!user || !user.isActive) return null;
+  const roles = user.roles.map((r) => r.role.name as RoleName);
+  if (!roles.some((role) => STAFF_ROLES.includes(role) || (customerPortalEnabled && role === 'CUSTOMER'))) return null;
   return {
     id: user.id,
     email: user.email,
     fullName: user.fullName,
-    roles: user.roles.map((r) => r.role.name as RoleName),
+    roles,
     emailVerified: !!user.emailVerifiedAt,
   };
 }
@@ -58,4 +60,4 @@ export const requireRole =
   };
 
 export const isAdmin = (req: Request) => !!req.user?.roles.includes('ADMIN');
-export const isStaff = (req: Request) => !!req.user?.roles.some((r) => r === 'ADMIN' || r === 'REVIEWER');
+export const isStaff = (req: Request) => !!req.user?.roles.some((r) => r === 'ADMIN' || r === 'CREATOR');

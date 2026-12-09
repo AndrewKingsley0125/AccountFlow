@@ -16,7 +16,8 @@ interface Row extends Schedule {
     id: number;
     bankName: string;
     accountLast4: string;
-    owner: { id: number; fullName: string; email: string };
+    owner: { id: number; fullName: string; email: string } | null;
+    accountHolderName: string;
     order: { id: number; orderNumber: string };
   };
 }
@@ -99,7 +100,7 @@ export default function SchedulesPage() {
               : data.map((s) => (
                   <tr key={s.id}>
                     <Td>
-                      <p className="font-medium text-slate-800">{s.bankAccount.owner.fullName}</p>
+                      <p className="font-medium text-slate-800">{s.bankAccount.owner?.fullName ?? s.bankAccount.accountHolderName}</p>
                       <Link to={`/admin/orders?order=${s.bankAccount.order.id}`} className="text-[12px] text-brand-700 hover:underline">{s.bankAccount.order.orderNumber}</Link>
                     </Td>
                     <Td className="whitespace-nowrap">{s.bankAccount.bankName} · ****{s.bankAccount.accountLast4}</Td>
@@ -128,7 +129,7 @@ export default function SchedulesPage() {
         onClose={() => setEditing(null)}
         size="lg"
         title="Edit payment schedule"
-        description={editing ? `${editing.bankAccount.owner.fullName} · ${editing.bankAccount.bankName} ****${editing.bankAccount.accountLast4}` : undefined}
+        description={editing ? `${editing.bankAccount.owner?.fullName ?? editing.bankAccount.accountHolderName} · ${editing.bankAccount.bankName} ****${editing.bankAccount.accountLast4}` : undefined}
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>

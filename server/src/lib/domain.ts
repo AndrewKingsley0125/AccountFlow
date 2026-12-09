@@ -1,8 +1,8 @@
 import type { DocumentStatus, DocumentType, OrderStatus, PaymentFrequency, WalletNetwork } from '@prisma/client';
 
-export const ROLES = { ADMIN: 'ADMIN', REVIEWER: 'REVIEWER', CUSTOMER: 'CUSTOMER' } as const;
+export const ROLES = { ADMIN: 'ADMIN', CREATOR: 'CREATOR', CUSTOMER: 'CUSTOMER' } as const;
 export type RoleName = (typeof ROLES)[keyof typeof ROLES];
-export const STAFF_ROLES: RoleName[] = ['ADMIN', 'REVIEWER'];
+export const STAFF_ROLES: RoleName[] = ['ADMIN', 'CREATOR'];
 
 /** Allowed Kanban transitions. Completed is final. "Under Review" is retired from the workflow
  *  (kept only so historical records still resolve); live orders go New → In Progress directly. */
@@ -27,13 +27,13 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 
 export type DocumentSummary = 'MISSING' | 'PARTIAL' | 'UPLOADED' | 'VERIFIED' | 'REJECTED';
 
-export function summarizeDocuments(docs: { type: DocumentType; status: DocumentStatus }[]): DocumentSummary {
+export function summarizeDocuments(docs: { type: DocumentType; status: DocumentStatus }[], requiresSsn = false): DocumentSummary {
+  if (!docs.length) return 'MISSING';
   if (docs.some((d) => d.status === 'REJECTED')) return 'REJECTED';
-  const front = docs.find((d) => d.type === 'DL_FRONT');
-  const back = docs.find((d) => d.type === 'DL_BACK');
-  if (!front && !back) return 'MISSING';
-  if (!front || !back) return 'PARTIAL';
-  if (front.status === 'VERIFIED' && back.status === 'VERIFIED') return 'VERIFIED';
+  const required: DocumentType[] = ['DL_FRONT', 'DL_BACK'];
+  if (requiresSsn) required.push('SSN_COPY');
+  if (!required.every((type) => docs.some((d) => d.type === type))) return 'PARTIAL';
+  if (docs.every((d) => d.status === 'VERIFIED')) return 'VERIFIED';
   return 'UPLOADED';
 }
 

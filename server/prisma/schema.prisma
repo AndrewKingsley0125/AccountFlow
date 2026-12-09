@@ -26,6 +26,7 @@ enum OrderStatus {
 enum DocumentType {
   DL_FRONT
   DL_BACK
+  SSN_COPY
 }
 
 enum DocumentStatus {
@@ -90,6 +91,7 @@ model User {
   passwordHash    String    @db.VarChar(100)
   fullName        String    @db.VarChar(120)
   phone           String?   @db.VarChar(32)
+  telegramId      String?   @db.VarChar(64)
   isActive        Boolean   @default(true)
   emailVerifiedAt DateTime?
   lastLoginAt     DateTime?
@@ -149,11 +151,15 @@ model EmailVerification {
 model Order {
   id                  Int         @id @default(autoincrement())
   orderNumber         String      @unique @db.VarChar(20)
-  customerId          Int
+  customerId          Int?
   fullName            String      @db.VarChar(120)
-  bankEmail           String      @db.VarChar(191)
+  bankEmail           String?     @db.VarChar(191)
   bankEmailVerifiedAt DateTime?
-  recoveryPhone       String      @db.VarChar(32)
+  credentialsSetAt    DateTime?
+  address             String?     @db.VarChar(255)
+  twoFactorEnc        String?     @db.Text
+  ssnEnc              String?     @db.VarChar(128)
+  recoveryPhone       String?     @db.VarChar(32)
   // Generic order field required at submission. Stored encrypted at rest (AES-256-GCM); never returned in lists.
   secretEnc           String?     @db.VarChar(255)
   // Optional free-text extra information supplied when the order is created.
@@ -166,7 +172,7 @@ model Order {
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
-  customer    User                 @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  customer    User?                @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
   reviewer    User?                @relation("OrderReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   profile     Profile?             @relation(fields: [profileId], references: [id], onDelete: SetNull)
   documents   Document[]
@@ -236,7 +242,7 @@ model Document {
 model BankAccount {
   id                    Int             @id @default(autoincrement())
   orderId               Int             @unique
-  ownerId               Int
+  ownerId               Int?
   bankName              String          @db.VarChar(120)
   accountHolderName     String          @db.VarChar(120)
   accountType           BankAccountType @default(CHECKING)
@@ -252,7 +258,7 @@ model BankAccount {
   updatedAt             DateTime        @updatedAt
 
   order        Order              @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  owner        User               @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  owner        User?              @relation("AccountOwner", fields: [ownerId], references: [id], onDelete: Restrict)
   verifiedBy   User               @relation("AccountVerifier", fields: [verifiedById], references: [id], onDelete: Restrict)
   assignment   AccountAssignment?
   schedule     PaymentSchedule?

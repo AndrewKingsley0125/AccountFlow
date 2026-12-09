@@ -1,0 +1,32 @@
+# Render runs the Express API and the built React app as one free web service.
+# Connect an empty TiDB Cloud Starter database. See README → Free deployment.
+services:
+  - type: web
+    name: accountflow
+    runtime: node
+    plan: free
+    region: oregon
+    # Render's pre-deploy command is available on paid plans.
+    buildCommand: npm ci --include=dev && npm run build && npm run db:deploy
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    autoDeployTrigger: 'off'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: EMAIL_DEV_MODE
+        value: "false"
+      - key: MAX_UPLOAD_MB
+        value: "5"

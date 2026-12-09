@@ -185,7 +185,7 @@ function ScheduleSection({ order, isAdmin }: { order: OrderDetail; isAdmin: bool
       {editing ? (
         <div className="rounded-xl border border-slate-200 p-4">
           <ScheduleFields value={values} onChange={setValues} errors={errors} />
-          <div className="mt-4 flex justify-end gap-2">
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
             <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
               Cancel
             </Button>
@@ -412,7 +412,7 @@ export function AccountSetupTab({ order }: { order: OrderDetail }) {
       {!isAdmin && <p className="rounded-lg bg-slate-50 px-3 py-2 text-[12.5px] text-slate-500">Read-only: account setup changes require an administrator.</p>}
       <BankAccountSection order={order} isAdmin={isAdmin} />
       <ScheduleSection order={order} isAdmin={isAdmin} />
-      <WalletsSection order={order} isAdmin={isAdmin} />
+      {isAdmin && order.customerId !== null && <WalletsSection order={order} isAdmin={isAdmin} />}
       <TransactionsSection order={order} />
     </div>
   );

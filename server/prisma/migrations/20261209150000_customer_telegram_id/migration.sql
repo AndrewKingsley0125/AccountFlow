@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN telegramId VARCHAR(64) NULL;
