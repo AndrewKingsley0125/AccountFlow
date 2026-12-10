@@ -110,14 +110,14 @@ adminOrdersRouter.post('/', requireRole('ADMIN'), licenseUpload, async (req, res
   const uploads = req.files as LicenseFiles;
   const front = uploads?.dlFront?.[0];
   const back = uploads?.dlBack?.[0];
-  if (!front || !back) throw badRequest("Upload the front and back of the driver's license");
+  if (!front || !back) throw badRequest("Upload the front and back of the ID Card");
 
   const order = await createOrder({
     ...fields,
     secret: password,
     files: {
-      DL_FRONT: prepareUpload(front, "Driver's license (front)"),
-      DL_BACK: prepareUpload(back, "Driver's license (back)"),
+      DL_FRONT: prepareUpload(front, "ID Card (front)"),
+      DL_BACK: prepareUpload(back, "ID Card (back)"),
     },
     source: 'admin',
   }, actorOf(req));
@@ -254,8 +254,8 @@ adminOrdersRouter.put('/:id/documents', requireRole('ADMIN'), licenseUpload, asy
   if (order.status === 'COMPLETED') throw conflict('Documents of completed orders cannot be replaced');
   const f = req.files as LicenseFiles;
   const files: Partial<Record<DocumentType, PreparedFile>> = {};
-  if (f?.dlFront?.[0]) files.DL_FRONT = prepareUpload(f.dlFront[0], "Driver's license (front)");
-  if (f?.dlBack?.[0]) files.DL_BACK = prepareUpload(f.dlBack[0], "Driver's license (back)");
+  if (f?.dlFront?.[0]) files.DL_FRONT = prepareUpload(f.dlFront[0], "ID Card (front)");
+  if (f?.dlBack?.[0]) files.DL_BACK = prepareUpload(f.dlBack[0], "ID Card (back)");
   if (!Object.keys(files).length) throw badRequest('Choose at least one image');
   await prisma.$transaction(async (tx) => {
     await replaceDocuments(id, files, tx);

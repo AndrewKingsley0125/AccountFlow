@@ -8,7 +8,7 @@ Bank account order management for **Admins** and **Creators**, with a drag-and-d
 | Backend | Node.js + Express 5 + TypeScript, Zod validation |
 | Database | MySQL 8 via Prisma ORM |
 | Auth | JWT (Bearer) + bcrypt, role-based access (Admin / Creator) |
-| Files | Driver's license and SSN document images stored as `MEDIUMBLOB` in MySQL – no cloud storage |
+| Files | ID Card and SSN document images stored as `LONGBLOB` in MySQL – no cloud storage |
 
 ---
 
@@ -57,7 +57,6 @@ Then set real secrets in `server/.env`:
 | `JWT_EXPIRES_IN` | Session lifetime, default `8h` |
 | `ENCRYPTION_KEY` | 64 hex chars (AES-256 key for bank account numbers) – `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
 | `CLIENT_ORIGIN` | Allowed browser origin(s), comma separated. Default `http://localhost:5173` |
-| `MAX_UPLOAD_MB` | Max size per license image (default 5) |
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_SECURE` | Outgoing mail. **Leave `SMTP_HOST` empty to print emails to the server console.** With Docker Mailpit use `SMTP_HOST=localhost`, `SMTP_PORT=1025`. |
 | `MAIL_FROM` | Sender address |
 | `EMAIL_DEV_MODE` | `true` returns verification codes in API responses and shows them in the UI – **development only, set `false` in production** |
@@ -119,7 +118,7 @@ This setup starts with an empty database. The local database and demo accounts a
 
 ### Order workflow
 
-1. An Admin creates a New order with a beneficiary name, an existing customer as owner, address, phone, email, password, SSN, and images of both sides of the driver’s license. 2FA is optional.
+1. An Admin creates a New order with a beneficiary name, an existing customer as owner, address, phone, email, password, SSN, and images of both sides of the ID Card. 2FA is optional.
 2. An Admin moves the card to In Progress using the information saved on the order.
 3. A Creator opens the In Progress card, uses the supplied information to open the bank account outside AccountFlow, and enters the bank details to complete the order.
 
@@ -156,7 +155,7 @@ Both address fields search saved addresses and send the search text to the ArcGI
 │   │   ├── schema.prisma     16 tables (users, roles, orders, documents, bank_accounts, …)
 │   │   ├── migrations/       SQL migration
 │   │   ├── seed.ts           sample data
-│   │   └── sample-images.ts  generates placeholder license PNGs
+│   │   └── sample-images.ts  generates placeholder ID Card PNGs
 │   └── src/
 │       ├── config.ts         validated environment
 │       ├── app.ts / index.ts

@@ -37,8 +37,8 @@ function collectFiles(files: LicenseFiles) {
   const out: Partial<Record<DocumentType, PreparedFile>> = {};
   const front = files?.dlFront?.[0];
   const back = files?.dlBack?.[0];
-  if (front) out.DL_FRONT = prepareUpload(front, "Driver's license (front)");
-  if (back) out.DL_BACK = prepareUpload(back, "Driver's license (back)");
+  if (front) out.DL_FRONT = prepareUpload(front, "ID Card (front)");
+  if (back) out.DL_BACK = prepareUpload(back, "ID Card (back)");
   return out;
 }
 
@@ -85,7 +85,7 @@ customerRouter.post('/orders', licenseUpload, async (req, res) => {
   verifyBankEmailToken(body.emailVerificationToken, req.user!.id, body.bankEmail);
 
   const files = collectFiles(req.files as LicenseFiles);
-  if (!files.DL_FRONT || !files.DL_BACK) throw badRequest("Upload both the front and back of your driver's license");
+  if (!files.DL_FRONT || !files.DL_BACK) throw badRequest("Upload both the front and back of your ID Card");
 
   const open = await prisma.order.count({
     where: { customerId: req.user!.id, status: { in: ['NEW', 'UNDER_REVIEW', 'IN_PROGRESS', 'ON_HOLD'] } },

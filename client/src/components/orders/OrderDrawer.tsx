@@ -194,7 +194,7 @@ function LicenseSection({ order }: { order: OrderDetail }) {
 }
 
 // ── Activity ────────────────────────────────────────────────────
-const DOC_LABEL = { DL_FRONT: 'Driver’s license front', DL_BACK: 'Driver’s license back', SSN_COPY: 'SSN document copy' };
+const DOC_LABEL = { DL_FRONT: 'ID Card front', DL_BACK: 'ID Card back', SSN_COPY: 'SSN document copy' };
 function describe(a: ActivityEntry, order: OrderDetail): { text: React.ReactNode; tone: string } {
   const m = (a.metadata ?? {}) as Record<string, string | null | undefined | string[]>;
   const st = (s?: unknown) => (typeof s === 'string' && s in STATUS_META ? STATUS_META[s as OrderStatus].label : String(s));
@@ -215,7 +215,7 @@ function describe(a: ActivityEntry, order: OrderDetail): { text: React.ReactNode
       return { text: `Rejected ${DOC_LABEL[m.type as keyof typeof DOC_LABEL] ?? 'document'}${m.reason ? ` — “${m.reason}”` : ''}`, tone: 'bg-rose-500' };
     case 'document.resubmitted':
     case 'document.uploaded':
-      return { text: 'Uploaded new license images', tone: 'bg-brand-500' };
+      return { text: 'Uploaded new ID Card images', tone: 'bg-brand-500' };
     case 'bank_account.created':
       return { text: `Recorded verified bank account ****${m.last4 ?? ''}`, tone: 'bg-emerald-500' };
     case 'bank_account.updated':

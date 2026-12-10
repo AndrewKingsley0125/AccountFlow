@@ -101,7 +101,7 @@ export function CompleteOrderModal({ order, onClose, onDone }: { order: OrderRef
 }
 
 // ── Hold / reject ───────────────────────────────────────────────
-const QUICK_REASONS = ['Missing information', 'Invalid document', 'Blurry license image', 'Name does not match license', 'Recovery phone unreachable'];
+const QUICK_REASONS = ['Missing information', 'Invalid document', 'Blurry ID Card image', 'Name does not match ID Card', 'Recovery phone unreachable'];
 
 export function HoldModal({ order, onClose, onDone }: { order: OrderRef | null; onClose: () => void; onDone: () => void }) {
   const options = order ? (['ON_HOLD', 'REJECTED'] as OrderStatus[]).filter((s) => TRANSITIONS[order.status].includes(s)) : [];
@@ -299,12 +299,12 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <FileDrop label="Driver’s license front" file={front} onFile={setFront} compact />
-          <FileDrop label="Driver’s license back" file={back} onFile={setBack} compact />
+          <FileDrop label="ID Card front" file={front} onFile={setFront} compact />
+          <FileDrop label="ID Card back" file={back} onFile={setBack} compact />
         </div>
         {busy && (
           <p role="status" className="text-sm text-slate-600">
-            {uploadProgress === 100 ? 'Saving order…' : `Uploading license images…${uploadProgress === null ? '' : ` ${uploadProgress}%`}`}
+            {uploadProgress === 100 ? 'Saving order…' : `Uploading ID Card images…${uploadProgress === null ? '' : ` ${uploadProgress}%`}`}
           </p>
         )}
       </div>

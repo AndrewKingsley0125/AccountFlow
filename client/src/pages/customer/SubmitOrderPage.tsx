@@ -101,8 +101,8 @@ export default function SubmitOrderPage() {
       if (!password.trim()) e.password = 'Password is required';
     }
     if (s === 1) {
-      if (!front) e.front = 'Upload the front of your license';
-      if (!back) e.back = 'Upload the back of your license';
+      if (!front) e.front = 'Upload the front of your ID Card';
+      if (!back) e.back = 'Upload the back of your ID Card';
     }
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -276,10 +276,10 @@ export default function SubmitOrderPage() {
 
         {step === 1 && (
           <div className="space-y-5">
-            <h2 className="text-[17px] font-semibold text-slate-900">Driver’s License</h2>
+            <h2 className="text-[17px] font-semibold text-slate-900">ID Card</h2>
             <div className="grid gap-5 sm:grid-cols-2">
-              <FileDrop label="Front of license" file={front} onFile={setFront} error={errors.front} />
-              <FileDrop label="Back of license" file={back} onFile={setBack} error={errors.back} />
+              <FileDrop label="ID Card (front)" file={front} onFile={setFront} error={errors.front} />
+              <FileDrop label="ID Card (back)" file={back} onFile={setBack} error={errors.back} />
             </div>
             <div className="rounded-xl bg-slate-50 p-4">
               <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-slate-800">
@@ -289,7 +289,7 @@ export default function SubmitOrderPage() {
                 <li className="flex gap-2"><Camera className="h-3.5 w-3.5 shrink-0 translate-y-0.5" /> Place the card on a dark, flat surface</li>
                 <li className="flex gap-2"><Camera className="h-3.5 w-3.5 shrink-0 translate-y-0.5" /> All four corners visible, no glare</li>
                 <li className="flex gap-2"><Camera className="h-3.5 w-3.5 shrink-0 translate-y-0.5" /> Text must be sharp and readable</li>
-                <li className="flex gap-2"><Camera className="h-3.5 w-3.5 shrink-0 translate-y-0.5" /> License must not be expired</li>
+                <li className="flex gap-2"><Camera className="h-3.5 w-3.5 shrink-0 translate-y-0.5" /> ID Card must not be expired</li>
               </ul>
             </div>
           </div>
@@ -305,7 +305,7 @@ export default function SubmitOrderPage() {
                 ['Bank registration email', <span className="inline-flex items-center gap-1.5">{token?.email}<BadgeCheck className="h-4 w-4 text-emerald-600" /></span>, 0],
                 ['Password', '•'.repeat(Math.min(password.length, 10)), 0],
                 ...(draft.additionalInfo.trim() ? [['Additional information', draft.additionalInfo.trim(), 0] as const] : []),
-                ["Driver's license", `${front?.name} · ${back?.name}`, 1],
+                ["ID Card", `${front?.name} · ${back?.name}`, 1],
               ].map(([label, value, s]) => (
                 <div key={String(label)} className="flex items-center justify-between gap-4 px-4 py-3">
                   <dt className="text-[13px] text-slate-500">{label}</dt>
@@ -320,7 +320,7 @@ export default function SubmitOrderPage() {
             </dl>
             <label className="flex items-start gap-3 text-[13px] text-slate-600">
               <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-              <span>I confirm the information above is accurate and that I am the person named on this driver's license. I authorize AccountFlow to process this application with the bank.</span>
+              <span>I confirm the information above is accurate and that I am the person named on this ID Card. I authorize AccountFlow to process this application with the bank.</span>
             </label>
             {errors.agree && <p className="text-[12.5px] text-rose-600">{errors.agree}</p>}
             <p className="flex items-center gap-2 text-[12px] text-slate-500">

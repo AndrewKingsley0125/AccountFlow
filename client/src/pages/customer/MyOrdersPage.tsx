@@ -100,8 +100,8 @@ function ResubmitModal({ order, onClose }: { order: OrderCard | null; onClose: (
       }
     >
       <div className="grid gap-5 sm:grid-cols-2">
-        <FileDrop label="Front of license" file={front} onFile={setFront} />
-        <FileDrop label="Back of license" file={back} onFile={setBack} />
+        <FileDrop label="ID Card (front)" file={front} onFile={setFront} />
+        <FileDrop label="ID Card (back)" file={back} onFile={setBack} />
       </div>
     </Modal>
   );

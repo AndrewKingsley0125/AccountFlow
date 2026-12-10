@@ -69,7 +69,7 @@ const SPECIFIC: OrderSpec[] = [
   { n: 1039, name: 'William Harris', status: 'COMPLETED', created: at(12, 4, 8, 45), phone: '+15125559988', profile: 'Standard', last4: '8812' },
   { n: 1038, name: 'Sophia Clark', status: 'COMPLETED', created: at(12, 3, 9, 30), phone: '+12065551122', profile: 'Premium', last4: '7390' },
   { n: 1037, name: 'James Miller', status: 'ON_HOLD', created: at(12, 3, 15, 50), phone: '+14045556677', reason: 'Missing information – recovery phone could not be reached' },
-  { n: 1036, name: 'Ava Thompson', status: 'REJECTED', created: at(12, 2, 12, 15), phone: '+16175554455', reason: 'Invalid document – license image does not match applicant' },
+  { n: 1036, name: 'Ava Thompson', status: 'REJECTED', created: at(12, 2, 12, 15), phone: '+16175554455', reason: 'Invalid document – ID Card image does not match applicant' },
 ];
 
 function buildSpecs(): OrderSpec[] {
@@ -90,7 +90,7 @@ function buildSpecs(): OrderSpec[] {
       created,
       profile: status === 'COMPLETED' || status === 'IN_PROGRESS' ? pick(['Standard', 'Standard', 'Premium', 'Business'] as const) : undefined,
       reason:
-        status === 'ON_HOLD' ? 'Driver’s license photo is blurry – re-upload requested' : status === 'REJECTED' ? 'Invalid document – expired license' : undefined,
+        status === 'ON_HOLD' ? 'ID Card photo is blurry – re-upload requested' : status === 'REJECTED' ? 'Invalid document – expired ID Card' : undefined,
     });
   }
   return specs.sort((a, b) => a.n - b.n);
@@ -210,7 +210,7 @@ async function main() {
           create: [
             {
               type: 'DL_FRONT',
-              fileName: 'license-front.png',
+              fileName: 'id-card-front.png',
               mimeType: 'image/png',
               sizeBytes: front.length,
               sha256: sha256(front),
@@ -223,7 +223,7 @@ async function main() {
             },
             {
               type: 'DL_BACK',
-              fileName: 'license-back.png',
+              fileName: 'id-card-back.png',
               mimeType: 'image/png',
               sizeBytes: back.length,
               sha256: sha256(back),

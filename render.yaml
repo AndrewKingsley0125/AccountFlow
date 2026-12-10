@@ -28,5 +28,3 @@ services:
         sync: false
       - key: EMAIL_DEV_MODE
         value: "false"
-      - key: MAX_UPLOAD_MB
-        value: "5"

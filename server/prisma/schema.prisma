@@ -238,7 +238,7 @@ model Document {
   mimeType        String         @db.VarChar(64)
   sizeBytes       Int
   sha256          String         @db.Char(64)
-  data            Bytes          @db.MediumBlob
+  data            Bytes          @db.LongBlob
   status          DocumentStatus @default(UPLOADED)
   rejectionReason String?        @db.VarChar(255)
   reviewedById    Int?

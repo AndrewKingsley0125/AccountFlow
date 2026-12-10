@@ -137,7 +137,7 @@ export default function CustomerDashboard() {
           <EmptyState
             icon={<Landmark className="h-5 w-5" />}
             title="Order your bank account"
-            description="It takes about 3 minutes. You'll need your driver's license and access to the email you want to use with the bank."
+            description="It takes about 3 minutes. You'll need your ID Card and access to the email you want to use with the bank."
             action={
               <Link to="/portal/submit">
                 <Button icon={<FilePlus2 className="h-4 w-4" />}>Start application</Button>
