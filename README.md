@@ -184,7 +184,7 @@ Both address fields search saved addresses and send the search text to the ArcGI
 | Documents | `GET /api/documents/:id` (Admin or Creator for In Progress orders) |
 | Admin orders | `GET/POST /api/admin/orders` · `GET/PATCH /orders/:id` · `PATCH /orders/:id/status` · `POST /orders/:id/notes` · `PUT /orders/:id/documents` · `PUT /orders/:id/bank-account` · `PATCH /admin/documents/:id` |
 | Admin management | `GET /stats` · `GET /customers` · `GET/POST /staff` · `PATCH /users/:id/status` · `GET/POST/PATCH/DELETE /profiles` · `GET /bank-accounts` · `POST /bank-accounts/:id/reveal` · `PUT /bank-accounts/:id/profile` · `PUT /bank-accounts/:id/schedule` · `GET/POST/PATCH/DELETE /wallets` · `PATCH /wallets/:id/verify` · `POST /transactions` · `POST /transactions/:id/{confirm,fail}` · `GET /audit-logs` |
-| Staff payments and reviews (Admin and Creator) | `GET /api/admin/payment-schedules` · `GET /api/admin/transactions` · `POST /api/admin/payment-schedules/:id/withdraw` (Creator) · `GET /api/admin/reviews/counts` · `POST /api/admin/reviews/:id` |
+| Staff payments and reviews (Admin and Creator) | `GET /api/admin/payment-schedules` · `GET /api/admin/transactions` · `POST /api/admin/payment-schedules/:id/withdraw` (Creator) · `GET /api/admin/reviews/counts` · `POST /api/admin/reviews/viewed` · `POST /api/admin/reviews/:id` |
 
 ## Scripts
 

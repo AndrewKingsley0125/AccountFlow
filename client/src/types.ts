@@ -40,6 +40,7 @@ export interface OrderCard {
   status: OrderStatus;
   holdReason: string | null;
   statusChangedAt: string;
+  unread?: boolean;
   createdAt: string;
   updatedAt: string;
   documents: { id: number; type: DocumentType; status: DocumentStatus }[];
@@ -93,6 +94,8 @@ export interface BankAccount {
 }
 
 export interface BankAccountRow extends BankAccount {
+  unread: boolean;
+  reviewVersion: string;
   owner: { id: number; fullName: string; email: string } | null;
   order: { id: number; orderNumber: string; fullName: string };
   _count: { wallets: number; transactions: number };

@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useOrderDetail, useRecordReview } from '@/lib/queries';
+import { useOrderDetail, useOrderReview } from '@/lib/queries';
 import { COLUMNS, STATUS_META, TRANSITIONS, columnOf, type ColumnId } from '@/lib/status';
 import { formatDate, formatDateTime, formatPhone, timeAgo } from '@/lib/format';
 import { Avatar, Badge, Button, CopyButton, IconButton, InfoItem, Modal, SectionTitle, Skeleton, StatusBadge, Tabs } from '@/components/ui';
@@ -440,7 +440,7 @@ export function OrderDrawer({
   onToggleCollapse?: () => void;
 }) {
   const { data: order, isLoading, isError, error, refetch } = useOrderDetail(orderId);
-  const { mutate: markReviewed } = useRecordReview();
+  const { mutate: markReviewed } = useOrderReview();
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
@@ -463,7 +463,7 @@ export function OrderDrawer({
   const orderVersion = order?.statusChangedAt;
   useEffect(() => {
     if (!collapsed && loadedOrderId === orderId && loadedOrderId && orderVersion) {
-      markReviewed({ kind: 'ORDER', id: loadedOrderId, version: orderVersion });
+      markReviewed({ id: loadedOrderId, version: orderVersion });
     }
   }, [collapsed, loadedOrderId, orderId, orderVersion, markReviewed]);
 

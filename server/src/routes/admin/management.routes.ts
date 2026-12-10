@@ -310,7 +310,14 @@ managementRouter.get('/bank-accounts', adminOnly, async (req, res) => {
       _count: { select: { wallets: true, transactions: true } },
     },
   });
-  res.json({ accounts: accounts.map(withNextPayment) });
+  const seen = await reviewedVersions(req.user!.id, 'BANK_ACCOUNT', accounts.map((account) => account.id));
+  res.json({
+    accounts: accounts.map((account) => ({
+      ...withNextPayment(account),
+      reviewVersion: account.createdAt,
+      unread: (seen.get(account.id)?.getTime() ?? -Infinity) < +account.createdAt,
+    })),
+  });
 });
 
 managementRouter.delete('/bank-accounts/:id', adminOnly, async (req, res) => {
@@ -390,6 +397,7 @@ managementRouter.get('/payment-schedules', async (req, res) => {
         ...s,
         dueToday,
         unread: dueToday && (reviews.get(s.id)?.getTime() ?? -Infinity) < +today,
+        reviewVersion: dueToday ? today : null,
         withdrawalReference,
         canWithdraw: !isAdmin(req) && dueToday && !withdrawalReference && !!s.amount?.gt(0) && s.bankAccount.order.status === 'COMPLETED',
       };

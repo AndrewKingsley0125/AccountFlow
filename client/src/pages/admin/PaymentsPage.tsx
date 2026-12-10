@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowDownLeft, ArrowUpRight, CheckCheck, CircleCheck, CircleX, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CircleCheck, CircleX, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime, formatDay, maskAddress, money } from '@/lib/format';
-import { qk, useRecordReview } from '@/lib/queries';
+import { qk, useViewPageRecords } from '@/lib/queries';
 import { TXN_TONE } from '@/lib/status';
 import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
+import { PAYMENT_RIBBON, RibbonCell } from '@/components/ReviewRibbon';
 import type { BankAccount, Paged, Transaction, TransactionType, Wallet } from '@/types';
 
 const PAYMENT_STATUSES = ['PENDING', 'COMPLETED', 'FAILED'] as const;
@@ -132,19 +133,19 @@ export default function PaymentsPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
-  const review = useRecordReview();
   const [filters, setFilters] = useState({ search: '', type: '', status: '' });
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const params = { page, pageSize: 20, search: filters.search || undefined, type: filters.type || undefined, status: filters.status || undefined };
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
     queryKey: ['transactions', params],
     queryFn: () => unwrap(api.get<Paged<PaymentRow> & { summary: Summary[] }>('/admin/transactions', { params })),
     placeholderData: (p) => p,
     refetchInterval: 30_000,
   });
+  const showRibbon = useViewPageRecords('PAYMENT', isError || isPlaceholderData ? undefined : data?.items);
 
   function refresh() {
     void qc.invalidateQueries({ queryKey: ['transactions'] });
@@ -216,16 +217,16 @@ export default function PaymentsPage() {
                 <Th>Date</Th>
                 <Th className="text-right">Amount</Th>
                 <Th>Status</Th>
-                <Th>Actions</Th>
+                {isAdmin && <Th>Actions</Th>}
               </tr>
             }
             empty={!isLoading && data?.items.length === 0 ? <EmptyState title="No transactions match" /> : undefined}
           >
             {isLoading || !data
-              ? Array.from({ length: 8 }).map((_, i) => <tr key={i}><Td colSpan={8}><Skeleton className="h-8" /></Td></tr>)
+              ? Array.from({ length: 8 }).map((_, i) => <tr key={i}><Td colSpan={isAdmin ? 8 : 7}><Skeleton className="h-8" /></Td></tr>)
               : data.items.map((t) => (
                   <tr key={t.id}>
-                    <Td className="font-mono text-[12.5px] text-slate-700">{t.reference}</Td>
+                    <RibbonCell label={showRibbon(t) ? PAYMENT_RIBBON[t.status] : undefined} className="font-mono text-[12.5px] text-slate-700">{t.reference}</RibbonCell>
                     <Td>
                       <p className="font-medium text-slate-800">{t.bankAccount.owner?.fullName ?? t.bankAccount.accountHolderName}</p>
                       <p className="text-[12px] text-slate-500">{t.bankAccount.bankName} ****{t.bankAccount.accountLast4}</p>
@@ -244,25 +245,16 @@ export default function PaymentsPage() {
                     </Td>
                     <Td className="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{money(t.amount, t.currency)}</Td>
                     <Td><Badge tone={TXN_TONE[t.status]}>{t.status.charAt(0) + t.status.slice(1).toLowerCase()}</Badge></Td>
-                    <Td>
+                    {isAdmin && <Td>
                       <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                        {t.unread && (
-                          <IconButton label="Mark payment reviewed" disabled={review.isPending} onClick={() => review.mutate({ kind: 'PAYMENT', id: t.id, version: t.reviewVersion }, {
-                            onError: (error) => toast.error(errorMessage(error)),
-                          })}>
-                            <CheckCheck className="h-4 w-4" />
-                          </IconButton>
-                        )}
-                        {isAdmin && t.status === 'PENDING' && ACTIONS.map(({ action, variant, label, icon: Icon }) => (
+                        {t.status === 'PENDING' && ACTIONS.map(({ action, variant, label, icon: Icon }) => (
                           <Button key={action} size="sm" variant={variant} icon={<Icon className="h-4 w-4" />} loading={busy === `${t.id}:${action}`} disabled={!!busy} onClick={() => act(t, action)}>
                             {label}
                           </Button>
                         ))}
-                        {isAdmin && (
-                          <IconButton label="Delete transaction" className="hover:text-rose-600" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 className="h-4 w-4" /></IconButton>
-                        )}
+                        <IconButton label="Delete transaction" className="hover:text-rose-600" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 className="h-4 w-4" /></IconButton>
                       </div>
-                    </Td>
+                    </Td>}
                   </tr>
                 ))}
           </Table>

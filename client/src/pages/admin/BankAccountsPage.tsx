@@ -4,8 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { FileText, Trash2 } from 'lucide-react';
 import { BankAccountNumber } from '@/components/BankAccountNumber';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
+import { RibbonCell } from '@/components/ReviewRibbon';
 import { useAuth } from '@/lib/auth';
-import { bankAccountsQuery, useRecordReview } from '@/lib/queries';
+import { bankAccountsQuery, useViewPageRecords } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, money } from '@/lib/format';
 import { Button, EmptyState, ErrorState, IconButton, InfoItem, Modal, PageHeader, SearchInput, SectionTitle, Skeleton, Table, Td, Th } from '@/components/ui';
 import type { BankAccountRow as Row } from '@/types';
@@ -78,11 +79,11 @@ export default function BankAccountsPage() {
   const [selected, setSelected] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const canReveal = hasRole('ADMIN');
-  const { mutate: markReviewed } = useRecordReview();
-  const { data = [], isLoading, isError, refetch } = useQuery({
+  const { data = [], isLoading, isError, isPlaceholderData, refetch } = useQuery({
     ...bankAccountsQuery(search, ownerId),
     placeholderData: (previous, query) => query?.queryKey[2] === ownerId ? previous : undefined,
   });
+  const showRibbon = useViewPageRecords('BANK_ACCOUNT', isError || isPlaceholderData ? undefined : data);
   const ownerName = data[0]?.owner?.fullName ?? (location.state as { ownerName?: string } | null)?.ownerName;
 
   return (
@@ -129,7 +130,7 @@ export default function BankAccountsPage() {
                 ))
               : data.map((a) => (
                   <tr key={a.id}>
-                    <Td className="font-medium text-slate-800">{a.order.fullName}</Td>
+                    <RibbonCell label={showRibbon(a) ? 'NEW' : undefined} className="font-medium text-slate-800">{a.order.fullName}</RibbonCell>
                     <Td>
                       {a.owner ? (
                         <>
@@ -153,10 +154,7 @@ export default function BankAccountsPage() {
                     <Td className="whitespace-nowrap text-slate-500">{formatDate(a.verifiedAt)}</Td>
                     <Td className="whitespace-nowrap">
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => {
-                          setSelected(a);
-                          markReviewed({ kind: 'BANK_ACCOUNT', id: a.id, version: a.createdAt });
-                        }}>
+                        <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setSelected(a)}>
                           View details
                         </Button>
                         {canReveal && <IconButton label="Delete bank account" className="hover:text-rose-600" onClick={() => setDeleting(a)}><Trash2 className="h-4 w-4" /></IconButton>}

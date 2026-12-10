@@ -20,6 +20,7 @@ import {
 import { changeStatus, createOrder, creatorOrderVisibility, replaceDocuments, upsertBankAccount } from '../../services/orders.service';
 import { deleteBankAccounts } from '../../services/deletion.service';
 import { presentPayment } from '../../services/payments.service';
+import { isUnreadOrder, reviewedVersions } from '../../services/record-reviews.service';
 import {
   bankAccountSafeSelect,
   documentMetaSelect,
@@ -100,7 +101,8 @@ adminOrdersRouter.get('/', async (req, res) => {
     take: 1000,
     select: orderCardSelect,
   });
-  res.json({ orders: orders.map(toOrderCard) });
+  const seen = await reviewedVersions(req.user!.id, 'ORDER', orders.map((order) => order.id));
+  res.json({ orders: orders.map((order) => ({ ...toOrderCard(order), unread: isUnreadOrder(order, seen) })) });
 });
 
 adminOrdersRouter.post('/', requireRole('ADMIN'), licenseUpload, async (req, res) => {

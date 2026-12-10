@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
 import { Button, EmptyState, Pagination, StatusBadge, Table, Td, Th } from '@/components/ui';
+import { ORDER_RIBBON, RibbonCell } from '@/components/ReviewRibbon';
 import { formatDate, formatPhone } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { DOC_META, STATUS_META, TRANSITIONS } from '@/lib/status';
@@ -103,9 +104,10 @@ export function OrdersTable({
       >
         {rows.map((o) => {
           const doc = DOC_META[o.documentStatus];
+          const ribbon = o.unread ? ORDER_RIBBON[o.status] : undefined;
           return (
             <tr key={o.id} className={clsx('cursor-pointer hover:bg-slate-50/80', selected.has(o.id) && 'bg-brand-50/40')} onClick={() => onOpen(o.id)}>
-              {isAdmin && <Td>
+              {isAdmin && <RibbonCell label={ribbon}>
                 <input
                   type="checkbox"
                   aria-label={`Select ${o.orderNumber}`}
@@ -118,8 +120,8 @@ export function OrdersTable({
                     return n;
                   })}
                 />
-              </Td>}
-              <Td className="font-semibold text-slate-900">{o.orderNumber}</Td>
+              </RibbonCell>}
+              <RibbonCell label={isAdmin ? undefined : ribbon} className="font-semibold text-slate-900">{o.orderNumber}</RibbonCell>
               <Td>
                 <p className="font-medium text-slate-800">{o.fullName}</p>
                 <p className="text-[12px] text-slate-500">{o.bankEmail}</p>

@@ -2,6 +2,7 @@ import { memo } from 'react';
 import clsx from 'clsx';
 import { AlertCircle, AlertTriangle, CalendarDays, CheckCircle2, Clock, FileText, Landmark, Mail, MessageSquare, Phone, UserRound, XCircle } from 'lucide-react';
 import { StatusBadge } from '@/components/ui';
+import { ORDER_RIBBON, ReviewRibbon } from '@/components/ReviewRibbon';
 import { daysSince, formatDate, formatPhone } from '@/lib/format';
 import { DOC_META } from '@/lib/status';
 import type { OrderCard as Order } from '@/types';
@@ -25,17 +26,19 @@ export const OrderCardView = memo(function OrderCardView({ order, selected, drag
   const agingLabel = AGING_LABEL[order.status];
   const showAge = agingLabel && age >= 3;
   const isHold = order.status === 'ON_HOLD' || order.status === 'REJECTED';
+  const ribbon = order.unread ? ORDER_RIBBON[order.status] : undefined;
 
   return (
     <div
       className={clsx(
-        'rounded-xl border bg-white p-3.5 text-[13px] transition',
+        'relative rounded-xl border bg-white p-3.5 text-[13px] transition',
         selected ? 'border-brand-400 ring-2 ring-brand-500/20' : 'border-slate-200/90 hover:border-slate-300',
         dragging && 'opacity-40',
         overlay ? 'rotate-[2.5deg] cursor-grabbing shadow-lift' : 'shadow-card hover:shadow-md',
       )}
     >
-      <div className={clsx(hasActions && 'pr-16')}>
+      <ReviewRibbon label={ribbon} />
+      <div className={clsx(hasActions && 'pr-16', ribbon && 'pl-10')}>
         <p className="text-[14px] font-semibold text-slate-900">{order.orderNumber}</p>
         <p className="truncate text-[14px] font-semibold text-slate-800" title={order.fullName}>
           {order.fullName}

@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowDownToLine, CheckCheck, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, Pencil, Trash2 } from 'lucide-react';
 import { api, errorMessage, fieldErrors, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { FREQUENCY_LABEL, NETWORK_LABEL, formatDay, money } from '@/lib/format';
-import { qk, useRecordReview } from '@/lib/queries';
+import { qk, useViewPageRecords } from '@/lib/queries';
 import { Badge, Button, EmptyState, ErrorState, IconButton, Modal, PageHeader, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
+import { RibbonCell } from '@/components/ReviewRibbon';
 import { WalletAddress } from '@/components/WalletAddress';
 import { ScheduleFields, scheduleToPayload, validateSchedule, type ScheduleValues } from '@/components/orders/forms';
 import type { Schedule, Wallet } from '@/types';
@@ -18,6 +19,7 @@ interface Row extends Schedule {
   nextPaymentDate: string | null;
   dueToday: boolean;
   unread: boolean;
+  reviewVersion: string | null;
   withdrawalReference: string | null;
   canWithdraw: boolean;
   bankAccount: {
@@ -35,12 +37,12 @@ export default function SchedulesPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
-  const review = useRecordReview();
   const { data = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['schedules'],
     queryFn: () => unwrap(api.get<{ schedules: Row[] }>('/admin/payment-schedules')).then((d) => d.schedules),
     refetchInterval: 30_000,
   });
+  const showRibbon = useViewPageRecords('PAYMENT_SCHEDULE', isError ? undefined : data);
   const [editing, setEditing] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [values, setValues] = useState<ScheduleValues>({ frequency: 'BIWEEKLY', firstPaymentDate: '', amount: '' });
@@ -92,13 +94,6 @@ export default function SchedulesPage() {
     }
   }
 
-  function markReviewed(schedule: Row) {
-    if (!schedule.nextPaymentDate) return;
-    review.mutate({ kind: 'PAYMENT_SCHEDULE', id: schedule.id, version: schedule.nextPaymentDate }, {
-      onError: (error) => toast.error(errorMessage(error)),
-    });
-  }
-
   return (
     <div>
       <PageHeader title="Payment Schedules" subtitle="First payment date and payment frequency for each completed account" />
@@ -126,14 +121,14 @@ export default function SchedulesPage() {
               ? Array.from({ length: 6 }).map((_, i) => <tr key={i}><Td colSpan={9}><Skeleton className="h-8" /></Td></tr>)
               : data.map((s) => (
                   <tr key={s.id}>
-                    <Td>
+                    <RibbonCell label={showRibbon(s) ? 'DUE' : undefined}>
                       <p className="font-medium text-slate-800">{s.bankAccount.owner?.fullName ?? s.bankAccount.accountHolderName}</p>
                       {isAdmin ? (
                         <Link to={`/admin/orders?order=${s.bankAccount.order.id}`} className="text-[12px] text-brand-700 hover:underline">{s.bankAccount.order.orderNumber}</Link>
                       ) : (
                         <p className="text-[12px] text-slate-500">{s.bankAccount.order.orderNumber}</p>
                       )}
-                    </Td>
+                    </RibbonCell>
                     <Td className="whitespace-nowrap">{s.bankAccount.bankName} · ****{s.bankAccount.accountLast4}</Td>
                     <Td className="min-w-[220px]">
                       {s.bankAccount.wallets.length ? (
@@ -162,11 +157,6 @@ export default function SchedulesPage() {
                     </Td>
                     <Td>
                       <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                        {s.unread && (
-                          <IconButton label="Mark schedule reviewed" disabled={review.isPending} onClick={() => markReviewed(s)}>
-                            <CheckCheck className="h-4 w-4" />
-                          </IconButton>
-                        )}
                         {isAdmin ? (
                           <>
                             <IconButton label="Edit schedule" onClick={() => edit(s)}><Pencil className="h-4 w-4" /></IconButton>
