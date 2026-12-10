@@ -230,11 +230,19 @@ function WalletRow({ wallet, order, isAdmin }: { wallet: Wallet; order: OrderDet
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 text-[13.5px] font-medium text-slate-800">
-          {wallet.label}
-          <span className="text-[12px] font-normal text-slate-500">{NETWORK_LABEL[wallet.network]}</span>
+    <li className="space-y-2 px-4 py-3">
+      <div>
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <p className="min-w-0 break-words text-[13.5px] font-medium text-slate-800">{wallet.label}</p>
+          <span className="text-[12px] text-slate-500">{NETWORK_LABEL[wallet.network]}</span>
+        </div>
+        <div className="mt-0.5 flex items-center gap-1 font-mono text-[12.5px] text-slate-500">
+          <span className="whitespace-nowrap">{maskAddress(wallet.address)}</span>
+          <CopyButton value={wallet.address} label="Copy address" className="h-6 w-6 shrink-0" />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {wallet.isVerified ? (
             <Badge tone="green">
               <BadgeCheck className="h-3 w-3" /> Verified
@@ -243,31 +251,28 @@ function WalletRow({ wallet, order, isAdmin }: { wallet: Wallet; order: OrderDet
             <Badge tone="amber">Unverified</Badge>
           )}
           {linked && <Badge tone="blue">Linked</Badge>}
-        </p>
-        <p className="mt-0.5 flex items-center gap-1 font-mono text-[12.5px] text-slate-500">
-          {maskAddress(wallet.address)} <CopyButton value={wallet.address} label="Copy address" className="h-6 w-6" />
-        </p>
-      </div>
-      {isAdmin && (
-        <div className="flex gap-1.5">
-          {!wallet.isVerified && (
-            <Button size="sm" variant="secondary" onClick={() => setVerifyOpen(true)}>
-              Verify
-            </Button>
-          )}
-          {order.bankAccount && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={linked ? <Link2Off className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-              loading={busy}
-              onClick={() => run(() => api.patch(`/admin/wallets/${wallet.id}`, { bankAccountId: linked ? null : order.bankAccount!.id }), linked ? 'Wallet unlinked' : 'Wallet linked')}
-            >
-              {linked ? 'Unlink' : 'Link'}
-            </Button>
-          )}
         </div>
-      )}
+        {isAdmin && (!wallet.isVerified || order.bankAccount) && (
+          <div className="ml-auto flex flex-wrap justify-end gap-1.5">
+            {!wallet.isVerified && (
+              <Button size="sm" variant="secondary" onClick={() => setVerifyOpen(true)}>
+                Verify
+              </Button>
+            )}
+            {order.bankAccount && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={linked ? <Link2Off className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+                loading={busy}
+                onClick={() => run(() => api.patch(`/admin/wallets/${wallet.id}`, { bankAccountId: linked ? null : order.bankAccount!.id }), linked ? 'Wallet unlinked' : 'Wallet linked')}
+              >
+                {linked ? 'Unlink' : 'Link'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
       <Modal
         open={verifyOpen}
         onClose={() => setVerifyOpen(false)}
