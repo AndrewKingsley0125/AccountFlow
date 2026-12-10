@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { api, unwrap } from './api';
-import type { BankAccountRow, OrderDetail, StaffAssignee, User } from '@/types';
+import type { BankAccountRow, OrderDetail, User } from '@/types';
 
 export const qk = {
   orders: (filters?: object) => ['admin-orders', filters ?? {}] as const,
@@ -30,13 +30,6 @@ export const bankAccountsQuery = (search = '', ownerId?: string) => queryOptions
 
 export const useStaff = () =>
   useQuery({ queryKey: qk.staff, queryFn: () => unwrap(api.get<{ staff: User[] }>('/admin/staff')).then((d) => d.staff), staleTime: 60_000 });
-
-export const useAssignees = () =>
-  useQuery({
-    queryKey: [...qk.staff, 'assignees'],
-    queryFn: () => unwrap(api.get<{ assignees: StaffAssignee[] }>('/admin/staff/assignees')).then((d) => d.assignees),
-    staleTime: 60_000,
-  });
 
 export const useOrderDetail = (id: number | null) =>
   useQuery({

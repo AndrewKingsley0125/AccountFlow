@@ -1,26 +1,22 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react';
-import { Avatar, Button, EmptyState, Pagination, StatusBadge, Table, Td, Th } from '@/components/ui';
+import { Button, EmptyState, Pagination, StatusBadge, Table, Td, Th } from '@/components/ui';
 import { formatDate, formatPhone } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { DOC_META, STATUS_META, TRANSITIONS } from '@/lib/status';
-import type { OrderCard, OrderStatus, StaffAssignee } from '@/types';
+import type { OrderCard, OrderStatus } from '@/types';
 
 type SortKey = 'orderNumber' | 'fullName' | 'status' | 'createdAt';
 
 export function OrdersTable({
   orders,
-  staff,
   onOpen,
   onBulkStatus,
-  onBulkAssign,
 }: {
   orders: OrderCard[];
-  staff: StaffAssignee[];
   onOpen: (id: number) => void;
   onBulkStatus: (ids: number[], status: OrderStatus) => Promise<void>;
-  onBulkAssign: (ids: number[], reviewerId: number) => Promise<void>;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'createdAt', dir: -1 });
   const [page, setPage] = useState(1);
@@ -73,14 +69,6 @@ export function OrdersTable({
               </option>
             ))}
           </select>
-          <select className="input h-8 w-auto py-0 text-[13px]" disabled={busy} value="" onChange={(e) => e.target.value && run(() => onBulkAssign([...selected], Number(e.target.value)))}>
-            <option value="">Assign staff…</option>
-            {staff.filter((s) => s.isActive).map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.fullName}
-              </option>
-            ))}
-          </select>
           <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
             Clear
           </Button>
@@ -108,7 +96,6 @@ export function OrdersTable({
             <Th>Phone</Th>
             {head('status', 'Status')}
             <Th>Documents</Th>
-            <Th>Assignee</Th>
             {head('createdAt', 'Submitted')}
           </tr>
         }
@@ -143,15 +130,6 @@ export function OrdersTable({
                 <StatusBadge status={o.status} />
               </Td>
               <Td className={clsx('whitespace-nowrap', doc.tone === 'bad' ? 'text-rose-600' : doc.tone === 'warn' ? 'text-amber-600' : 'text-emerald-700')}>{doc.label.replace('DL: ', '')}</Td>
-              <Td>
-                {o.reviewer ? (
-                  <span className="flex items-center gap-2 whitespace-nowrap">
-                    <Avatar name={o.reviewer.fullName} size="sm" /> {o.reviewer.fullName}
-                  </span>
-                ) : (
-                  <span className="text-slate-400">—</span>
-                )}
-              </Td>
               <Td className="whitespace-nowrap text-slate-600">{formatDate(o.createdAt)}</Td>
             </tr>
           );

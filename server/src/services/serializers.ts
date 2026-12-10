@@ -44,7 +44,6 @@ export const orderCardSelect = {
   createdAt: true,
   updatedAt: true,
   customer: { select: { fullName: true, email: true } },
-  reviewer: { select: { id: true, fullName: true } },
   documents: { select: { id: true, type: true, status: true } },
   bankAccount: { select: { id: true, bankName: true, accountLast4: true } },
   _count: { select: { notes: true } },

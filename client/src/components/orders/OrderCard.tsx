@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import clsx from 'clsx';
 import { AlertCircle, AlertTriangle, CalendarDays, CheckCircle2, Clock, FileText, Landmark, Mail, MessageSquare, Phone, UserRound, XCircle } from 'lucide-react';
-import { Avatar, StatusBadge } from '@/components/ui';
+import { StatusBadge } from '@/components/ui';
 import { daysSince, formatDate, formatPhone } from '@/lib/format';
 import { DOC_META } from '@/lib/status';
 import type { OrderCard as Order } from '@/types';
@@ -98,11 +98,6 @@ export const OrderCardView = memo(function OrderCardView({ order, selected, drag
             <span className="flex items-center gap-0.5" title={`${order.noteCount} note(s)`}>
               <MessageSquare className="h-3.5 w-3.5" />
               {order.noteCount}
-            </span>
-          )}
-          {order.reviewer && (
-            <span title={`Assignee: ${order.reviewer.fullName}`}>
-              <Avatar name={order.reviewer.fullName} size="sm" className="h-5 w-5 text-[9px]" />
             </span>
           )}
         </span>

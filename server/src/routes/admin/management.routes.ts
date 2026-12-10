@@ -255,15 +255,6 @@ managementRouter.get('/staff', adminOnly, async (_req, res) => {
   res.json({ staff: users.map(toPublicUser) });
 });
 
-managementRouter.get('/staff/assignees', async (_req, res) => {
-  const assignees = await prisma.user.findMany({
-    where: staffWhere,
-    orderBy: { fullName: 'asc' },
-    select: { id: true, fullName: true, isActive: true },
-  });
-  res.json({ assignees });
-});
-
 managementRouter.post('/staff', adminOnly, async (req, res) => {
   const body = parse(staffSchema, req.body);
   if (await prisma.user.findUnique({ where: { email: body.email } })) throw conflict('An account with this email already exists');

@@ -14,7 +14,6 @@ import {
   bankAccountUpdateSchema,
   documentReviewSchema,
   noteSchema,
-  orderPatchSchema,
   orderStatusEnum,
   statusChangeSchema,
 } from '../../schemas';
@@ -67,7 +66,6 @@ const listQuery = z.object({
   search: z.string().trim().max(100).optional(),
   status: orderStatusEnum.optional(),
   profileId: z.coerce.number().int().positive().optional(),
-  reviewerId: z.coerce.number().int().positive().optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 });
@@ -88,7 +86,6 @@ adminOrdersRouter.get('/', async (req, res) => {
   if (q.status) where.status = q.status;
   if (!isAdmin(req)) where.AND = creatorOrderVisibility(req.user!.id);
   if (q.profileId) where.profileId = q.profileId;
-  if (q.reviewerId) where.reviewerId = q.reviewerId;
   if (q.from || q.to) {
     where.createdAt = {
       ...(q.from ? { gte: new Date(`${q.from}T00:00:00.000Z`) } : {}),
@@ -164,6 +161,7 @@ adminOrdersRouter.get('/:id', async (req, res) => {
       : Promise.resolve([]),
     prisma.auditLog.findMany({
       where: {
+        action: { not: 'order.reviewer_assigned' },
         OR: [
           { entityType: 'Order', entityId: String(id) },
           ...(accountId && isAdmin(req) ? [{ entityType: 'BankAccount', entityId: String(accountId) }] : []),
@@ -214,28 +212,6 @@ async function revealCredential(req: Request, res: Response, field: 'password' |
 adminOrdersRouter.post('/:id/reveal-password', (req, res) => revealCredential(req, res, 'password'));
 adminOrdersRouter.post('/:id/reveal-2fa', (req, res) => revealCredential(req, res, 'twoFactor'));
 adminOrdersRouter.post('/:id/reveal-ssn', (req, res) => revealCredential(req, res, 'ssn'));
-
-adminOrdersRouter.patch('/:id', requireRole('ADMIN'), async (req, res) => {
-  const id = idParam(req.params.id, 'Order');
-  const body = parse(orderPatchSchema, req.body);
-  const order = await prisma.order.findUnique({ where: { id }, select: { id: true, bankAccount: { select: { id: true } } } });
-  if (!order) throw notFound('Order');
-
-  if (body.reviewerId) {
-    const reviewer = await prisma.user.findFirst({
-      where: { id: body.reviewerId, isActive: true, roles: { some: { role: { name: { in: ['ADMIN', 'CREATOR'] } } } } },
-    });
-    if (!reviewer) throw badRequest('Assignee must be an active staff member');
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.order.update({ where: { id }, data: body });
-    if (body.reviewerId !== undefined)
-      await audit({ ...actorOf(req), action: 'order.reviewer_assigned', entityType: 'Order', entityId: id, metadata: { reviewerId: body.reviewerId } }, tx);
-  });
-  const updated = await prisma.order.findUniqueOrThrow({ where: { id }, select: orderCardSelect });
-  res.json({ order: toOrderCard(updated) });
-});
 
 adminOrdersRouter.patch('/:id/status', async (req, res) => {
   const body = parse(statusChangeSchema, req.body);

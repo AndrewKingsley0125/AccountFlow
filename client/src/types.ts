@@ -25,8 +25,6 @@ export interface User {
   roles: Role[];
 }
 
-export type StaffAssignee = Pick<User, 'id' | 'fullName' | 'isActive'>;
-
 export interface OrderCard {
   id: number;
   orderNumber: string;
@@ -44,7 +42,6 @@ export interface OrderCard {
   statusChangedAt: string;
   createdAt: string;
   updatedAt: string;
-  reviewer: UserRef | null;
   documents: { id: number; type: DocumentType; status: DocumentStatus }[];
   bankAccount: { id: number; bankName: string; accountLast4: string } | null;
   documentStatus: DocumentSummary;

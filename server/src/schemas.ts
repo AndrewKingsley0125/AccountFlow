@@ -160,10 +160,6 @@ export const statusChangeSchema = z.object({
     .optional(),
 }).strict();
 
-export const orderPatchSchema = z.object({
-  reviewerId: z.number().int().positive().nullable().optional(),
-});
-
 export const noteSchema = z.object({ body: z.string().trim().min(1, 'Note cannot be empty').max(4000) });
 
 export const documentReviewSchema = z

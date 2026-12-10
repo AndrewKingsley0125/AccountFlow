@@ -204,7 +204,6 @@ async function main() {
         status: s.status,
         holdReason: s.reason ?? null,
         statusChangedAt: times[times.length - 1],
-        reviewerId: reviewer?.id ?? null,
         profileId: s.profile ? profiles[s.profile].id : null,
         createdAt: s.created,
         documents: {

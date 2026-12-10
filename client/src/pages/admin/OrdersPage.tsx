@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { CalendarDays, ChevronDown, Filter, LayoutGrid, List, Plus, RotateCcw } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { qk, useAssignees } from '@/lib/queries';
+import { qk } from '@/lib/queries';
 import { STATUS_META, canMove, type ColumnId } from '@/lib/status';
 import { Button, ErrorState, PageHeader, SearchInput } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
@@ -84,7 +84,6 @@ export default function OrdersPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const [params, setParams] = useSearchParams();
-  const { data: staff = [] } = useAssignees();
 
   // The details panel docks as a sidebar on wide screens, and falls back to an overlay below.
   const dockable = useMediaQuery('(min-width: 1280px)');
@@ -112,7 +111,6 @@ export default function OrdersPage() {
   // URL state keeps filters shareable and refresh-safe.
   const view = params.get('view') === 'table' ? 'table' : 'board';
   const datePreset = params.get('date') ?? '';
-  const reviewerId = params.get('reviewer') ?? '';
   const docFilter = (params.get('docs') ?? '') as DocumentSummary | '';
   const openId = params.get('order') ? Number(params.get('order')) : null;
   const [search, setSearch] = useState(params.get('q') ?? '');
@@ -135,7 +133,7 @@ export default function OrdersPage() {
   useEffect(() => setParam({ q: debounced || null }), [debounced, setParam]);
 
   const range = datePreset === 'custom' ? { from: params.get('from') ?? undefined, to: params.get('to') ?? undefined } : presetRange(datePreset);
-  const filters = { search: debounced || undefined, reviewerId: reviewerId || undefined, ...range };
+  const filters = { search: debounced || undefined, ...range };
 
   const { data: allOrders = [], isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: qk.orders(filters),
@@ -198,7 +196,7 @@ export default function OrdersPage() {
   const openOrder = useCallback((id: number | null) => setParam({ order: id ? String(id) : null }), [setParam]);
 
   const counts = useMemo(() => ({ total: orders.length }), [orders]);
-  const activeFilterCount = [datePreset, reviewerId, docFilter, debounced].filter(Boolean).length;
+  const hasFilters = !!(datePreset || docFilter || debounced);
 
   return (
     <div>
@@ -268,48 +266,31 @@ export default function OrdersPage() {
             )}
           </Popover>
           <Popover
-            active={!!(reviewerId || docFilter)}
+            active={!!docFilter}
             button={
               <>
-                <Filter className="h-4 w-4" /> More Filters
-                {(reviewerId || docFilter) && <span className="rounded-full bg-brand-600 px-1.5 text-[11px] text-white">{[reviewerId, docFilter].filter(Boolean).length}</span>}
+                <Filter className="h-4 w-4" /> Document status
               </>
             }
           >
             {() => (
-              <div className="space-y-3">
-                <div>
-                  <label className="label">Assignee</label>
-                  <select className="input h-9" value={reviewerId} onChange={(e) => setParam({ reviewer: e.target.value || null })}>
-                    <option value="">Anyone</option>
-                    {staff.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="label">Document status</label>
-                  <select className="input h-9" value={docFilter} onChange={(e) => setParam({ docs: e.target.value || null })}>
-                    <option value="">Any</option>
-                    <option value="UPLOADED">Uploaded (pending review)</option>
-                    <option value="VERIFIED">Verified</option>
-                    <option value="REJECTED">Rejected</option>
-                    <option value="PARTIAL">Incomplete</option>
-                  </select>
-                </div>
-              </div>
+              <select aria-label="Document status" className="input h-9" value={docFilter} onChange={(e) => setParam({ docs: e.target.value || null })}>
+                <option value="">Any</option>
+                <option value="UPLOADED">Uploaded (pending review)</option>
+                <option value="VERIFIED">Verified</option>
+                <option value="REJECTED">Rejected</option>
+                <option value="PARTIAL">Incomplete</option>
+              </select>
             )}
           </Popover>
-          {activeFilterCount > 0 && (
+          {hasFilters && (
             <Button
               variant="ghost"
               size="sm"
               icon={<RotateCcw className="h-3.5 w-3.5" />}
               onClick={() => {
                 setSearch('');
-                setParam({ date: null, from: null, to: null, reviewer: null, docs: null, q: null });
+                setParam({ date: null, from: null, to: null, docs: null, q: null });
               }}
             >
               Reset
@@ -334,17 +315,11 @@ export default function OrdersPage() {
           ) : (
             <OrdersTable
               orders={orders}
-              staff={staff}
               onOpen={(id) => openOrder(id)}
               onBulkStatus={async (ids, status) => {
                 const results = await Promise.allSettled(ids.map((id) => api.patch(`/admin/orders/${id}/status`, { status })));
                 const failed = results.filter((r) => r.status === 'rejected').length;
                 failed ? toast.error(`${failed} of ${ids.length} orders could not be moved`) : toast.success(`${ids.length} orders moved to ${STATUS_META[status].label}`);
-                invalidate();
-              }}
-              onBulkAssign={async (ids, rid) => {
-                await Promise.allSettled(ids.map((id) => api.patch(`/admin/orders/${id}`, { reviewerId: rid })));
-                toast.success(`Staff assigned to ${ids.length} orders`);
                 invalidate();
               }}
             />

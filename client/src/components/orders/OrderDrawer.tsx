@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import clsx from 'clsx';
@@ -22,15 +22,14 @@ import {
   PanelRightOpen,
   Trash2,
   UserRound,
-  Users,
   X,
 } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useAssignees, useOrderDetail } from '@/lib/queries';
+import { useOrderDetail } from '@/lib/queries';
 import { COLUMNS, STATUS_META, TRANSITIONS, columnOf, type ColumnId } from '@/lib/status';
 import { formatDate, formatDateTime, formatPhone, timeAgo } from '@/lib/format';
-import { Avatar, Badge, Button, CopyButton, Field, IconButton, InfoItem, Modal, SectionTitle, Skeleton, StatusBadge, Tabs } from '@/components/ui';
+import { Avatar, Badge, Button, CopyButton, IconButton, InfoItem, Modal, SectionTitle, Skeleton, StatusBadge, Tabs } from '@/components/ui';
 import { DocumentThumb, DocumentViewer } from '@/components/DocumentImage';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import type { ActivityEntry, DocumentMeta, OrderDetail, OrderRef, OrderStatus } from '@/types';
@@ -196,7 +195,7 @@ function LicenseSection({ order }: { order: OrderDetail }) {
 
 // ── Activity ────────────────────────────────────────────────────
 const DOC_LABEL = { DL_FRONT: 'Driver’s license front', DL_BACK: 'Driver’s license back', SSN_COPY: 'SSN document copy' };
-function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) => string | undefined): { text: React.ReactNode; tone: string } {
+function describe(a: ActivityEntry, order: OrderDetail): { text: React.ReactNode; tone: string } {
   const m = (a.metadata ?? {}) as Record<string, string | null | undefined | string[]>;
   const st = (s?: unknown) => (typeof s === 'string' && s in STATUS_META ? STATUS_META[s as OrderStatus].label : String(s));
   switch (a.action) {
@@ -210,8 +209,6 @@ function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) 
     }
     case 'order.details_updated':
       return { text: 'Updated order details', tone: 'bg-brand-500' };
-    case 'order.reviewer_assigned':
-      return { text: m.reviewerId ? `Assigned staff member ${staffName(Number(m.reviewerId)) ?? ''}` : 'Removed assignee', tone: 'bg-slate-400' };
     case 'document.verified':
       return { text: `Verified ${DOC_LABEL[m.type as keyof typeof DOC_LABEL] ?? 'document'}`, tone: 'bg-emerald-500' };
     case 'document.rejected':
@@ -238,13 +235,11 @@ function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) 
 }
 
 function ActivityTab({ order }: { order: OrderDetail }) {
-  const { data: staff = [] } = useAssignees();
-  const staffName = (id: number) => staff.find((s) => s.id === id)?.fullName;
   if (!order.activity.length) return <p className="text-[13px] text-slate-500">No activity yet.</p>;
   return (
     <ol className="relative ml-2 border-l border-slate-200">
       {order.activity.map((a) => {
-        const d = describe(a, order, staffName);
+        const d = describe(a, order);
         return (
           <li key={a.id} className="mb-5 ml-5">
             <span className={clsx('absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-white', d.tone)} />
@@ -294,8 +289,7 @@ function CredentialReveal({ order, field }: { order: OrderDetail; field: 'passwo
 }
 
 // ── Overview ────────────────────────────────────────────────────
-function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail; assignment: { reviewerId: number | null }; setAssignment: (a: { reviewerId: number | null }) => void }) {
-  const { data: staff = [] } = useAssignees();
+function OverviewTab({ order }: { order: OrderDetail }) {
   const { hasRole } = useAuth();
   return (
     <div className="space-y-5">
@@ -363,21 +357,6 @@ function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail;
       <Collapsible title="Processing Status" icon={<ListChecks className="h-4 w-4" />}>
         <ProcessingStepper order={order} />
       </Collapsible>
-
-      {hasRole('ADMIN') && <Collapsible title="Assignment" icon={<Users className="h-4 w-4" />}>
-        <Field label="Assignee">
-          <select className="input" value={assignment.reviewerId ?? ''} onChange={(e) => setAssignment({ reviewerId: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">Unassigned</option>
-            {staff
-              .filter((s) => s.isActive)
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.fullName}
-                </option>
-              ))}
-          </select>
-        </Field>
-      </Collapsible>}
 
       <Collapsible title={`Notes (${order.notes.length})`} icon={<MessageSquare className="h-4 w-4" />} defaultOpen={order.notes.length > 0}>
         {order.notes.length === 0 ? (
@@ -465,7 +444,6 @@ export function OrderDrawer({
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabId>('overview');
-  const [assignment, setAssignment] = useState<{ reviewerId: number | null }>({ reviewerId: null });
   const [noteOpen, setNoteOpen] = useState(false);
   const [deleting, setDeleting] = useState<OrderRef | null>(null);
   const [note, setNote] = useState('');
@@ -477,10 +455,6 @@ export function OrderDrawer({
   useEffect(() => {
     if (notFound) onClose();
   }, [notFound, onClose]);
-
-  useEffect(() => {
-    if (order) setAssignment({ reviewerId: order.reviewer?.id ?? null });
-  }, [order?.id, order?.reviewer?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => setTab('overview'), [orderId]);
 
@@ -498,28 +472,10 @@ export function OrderDrawer({
     return () => document.removeEventListener('keydown', onKey);
   }, [orderId, onClose, onPrev, onNext]);
 
-  const dirty = useMemo(() => !!order && assignment.reviewerId !== (order.reviewer?.id ?? null), [order, assignment]);
-
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['admin-order', orderId] });
     void qc.invalidateQueries({ queryKey: ['admin-orders'] });
   };
-
-  async function saveAssignment() {
-    if (!order) return;
-    const body: Record<string, number | null> = {};
-    if (assignment.reviewerId !== (order.reviewer?.id ?? null)) body.reviewerId = assignment.reviewerId;
-    setBusy(true);
-    try {
-      await api.patch(`/admin/orders/${order.id}`, body);
-      toast.success('Order updated');
-      refresh();
-    } catch (err) {
-      toast.error(errorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function addNote() {
     if (!order || !note.trim()) return;
@@ -581,7 +537,7 @@ export function OrderDrawer({
           </Button>
         </div>
       ) : tab === 'overview' ? (
-        <OverviewTab order={order} assignment={assignment} setAssignment={setAssignment} />
+        <OverviewTab order={order} />
       ) : tab === 'account' ? (
         <AccountSetupTab order={order} />
       ) : (
@@ -598,12 +554,7 @@ export function OrderDrawer({
           Add Note
         </Button>
         {isAdmin && (
-          <>
-            <Button loading={busy && !noteOpen} disabled={!dirty} onClick={saveAssignment} title={dirty ? 'Save assignment changes' : 'No changes to save'}>
-              Update
-            </Button>
-            <IconButton label="Delete order" className="hover:text-rose-600" disabled={busy} onClick={() => setDeleting(order)}><Trash2 className="h-4 w-4" /></IconButton>
-          </>
+          <IconButton label="Delete order" className="hover:text-rose-600" disabled={busy} onClick={() => setDeleting(order)}><Trash2 className="h-4 w-4" /></IconButton>
         )}
       </div>
     </footer>

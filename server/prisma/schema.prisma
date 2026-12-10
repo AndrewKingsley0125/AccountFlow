@@ -100,7 +100,6 @@ model User {
 
   roles                  UserRole[]
   orders                 Order[]              @relation("CustomerOrders")
-  reviewingOrders        Order[]              @relation("OrderReviewer")
   statusChanges          OrderStatusHistory[]
   notes                  OrderNote[]
   reviewedDocuments      Document[]
@@ -167,13 +166,11 @@ model Order {
   status              OrderStatus @default(NEW)
   holdReason          String?     @db.VarChar(255)
   statusChangedAt     DateTime    @default(now())
-  reviewerId          Int?
   profileId           Int?
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @updatedAt
 
   customer    User?                @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
-  reviewer    User?                @relation("OrderReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
   profile     Profile?             @relation(fields: [profileId], references: [id], onDelete: SetNull)
   documents   Document[]
   notes       OrderNote[]
@@ -182,7 +179,6 @@ model Order {
 
   @@index([status])
   @@index([customerId])
-  @@index([reviewerId])
   @@index([createdAt])
   @@map("orders")
 }
