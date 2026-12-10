@@ -155,6 +155,7 @@ export default function OrdersPage() {
     void qc.invalidateQueries({ queryKey: ['admin-order'] });
     void qc.invalidateQueries({ queryKey: qk.stats });
     void qc.invalidateQueries({ queryKey: qk.creatorDashboard });
+    void qc.invalidateQueries({ queryKey: qk.reviewCounts });
   }, [qc]);
 
   const quickMove = useCallback(

@@ -1,17 +1,22 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowDownLeft, ArrowUpRight, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, CheckCheck, CircleCheck, CircleX, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime, formatDay, maskAddress, money } from '@/lib/format';
+import { qk, useRecordReview } from '@/lib/queries';
 import { TXN_TONE } from '@/lib/status';
 import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
-import type { BankAccount, Paged, Transaction, TransactionStatus, TransactionType, Wallet } from '@/types';
+import type { BankAccount, Paged, Transaction, TransactionType, Wallet } from '@/types';
+
+const PAYMENT_STATUSES = ['PENDING', 'COMPLETED', 'FAILED'] as const;
+type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+type PaymentRow = Transaction & { unread: boolean; reviewVersion: string };
 
 interface Summary {
-  status: TransactionStatus;
+  status: PaymentStatus;
   count: number;
   amount: string | number;
 }
@@ -49,7 +54,7 @@ function NewTransactionModal({ open, onClose, onDone }: { open: boolean; onClose
         description: form.description || undefined,
         scheduledFor: form.scheduledFor || null,
       });
-      toast.success('Transaction recorded as pending – authorize it to proceed');
+      toast.success('Transaction recorded as pending');
       onDone();
       onClose();
       setForm({ bankAccountId: '', type: 'PAYMENT', amount: '', walletId: '', description: '', scheduledFor: '' });
@@ -65,7 +70,7 @@ function NewTransactionModal({ open, onClose, onDone }: { open: boolean; onClose
       open={open}
       onClose={onClose}
       title="New transaction"
-      description="Records a pending transaction. It must be authorized, then marked completed."
+      description="Records a pending transaction for an administrator to confirm or mark failed."
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
@@ -118,21 +123,16 @@ function NewTransactionModal({ open, onClose, onDone }: { open: boolean; onClose
   );
 }
 
-const ACTIONS: Partial<Record<TransactionStatus, { action: string; label: string; variant: 'primary' | 'success' | 'ghost' }[]>> = {
-  PENDING: [
-    { action: 'authorize', label: 'Authorize', variant: 'primary' },
-    { action: 'cancel', label: 'Cancel', variant: 'ghost' },
-  ],
-  AUTHORIZED: [
-    { action: 'complete', label: 'Mark completed', variant: 'success' },
-    { action: 'fail', label: 'Failed', variant: 'ghost' },
-  ],
-};
+const ACTIONS = [
+  { action: 'confirm', label: 'Confirm', variant: 'success', icon: CircleCheck },
+  { action: 'fail', label: 'Fail', variant: 'ghost', icon: CircleX },
+] as const;
 
 export default function PaymentsPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
+  const review = useRecordReview();
   const [filters, setFilters] = useState({ search: '', type: '', status: '' });
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
@@ -141,36 +141,42 @@ export default function PaymentsPage() {
   const params = { page, pageSize: 20, search: filters.search || undefined, type: filters.type || undefined, status: filters.status || undefined };
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['transactions', params],
-    queryFn: () => unwrap(api.get<Paged<Transaction> & { summary: Summary[] }>('/admin/transactions', { params })),
+    queryFn: () => unwrap(api.get<Paged<PaymentRow> & { summary: Summary[] }>('/admin/transactions', { params })),
     placeholderData: (p) => p,
+    refetchInterval: 30_000,
   });
 
-  async function act(t: Transaction, action: string) {
+  function refresh() {
+    void qc.invalidateQueries({ queryKey: ['transactions'] });
+    void qc.invalidateQueries({ queryKey: qk.reviewCounts });
+  }
+
+  async function act(t: PaymentRow, action: 'confirm' | 'fail') {
     setBusy(`${t.id}:${action}`);
     try {
       await api.post(`/admin/transactions/${t.id}/${action}`);
-      toast.success(`${t.reference}: ${action} done`);
-      void qc.invalidateQueries({ queryKey: ['transactions'] });
+      toast.success(`${t.reference} ${action === 'confirm' ? 'confirmed' : 'marked failed'}`);
     } catch (err) {
       toast.error(errorMessage(err));
     } finally {
+      refresh();
       setBusy(null);
     }
   }
 
-  const sum = (s: TransactionStatus) => data?.summary.find((x) => x.status === s);
+  const sum = (s: PaymentStatus) => data?.summary.find((x) => x.status === s);
   const set = (k: keyof typeof filters) => (v: string) => (setPage(1), setFilters((f) => ({ ...f, [k]: v })));
 
   return (
     <div>
       <PageHeader
         title="Payments"
-        subtitle="Complete payment and transaction history"
+        subtitle="Review payments and their status"
         actions={isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>New transaction</Button>}
       />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {(['COMPLETED', 'AUTHORIZED', 'PENDING', 'FAILED'] as TransactionStatus[]).map((s) => (
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        {PAYMENT_STATUSES.map((s) => (
           <button key={s} onClick={() => set('status')(filters.status === s ? '' : s)} className={`card p-4 text-left transition hover:border-slate-300 ${filters.status === s ? 'ring-2 ring-brand-500/30' : ''}`}>
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-medium capitalize text-slate-500">{s.toLowerCase()}</span>
@@ -192,7 +198,7 @@ export default function PaymentsPage() {
         </select>
         <select className="input h-9 w-auto" value={filters.status} onChange={(e) => set('status')(e.target.value)}>
           <option value="">All statuses</option>
-          {(['PENDING', 'AUTHORIZED', 'COMPLETED', 'FAILED', 'CANCELLED'] as TransactionStatus[]).map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
+          {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{s.charAt(0) + s.slice(1).toLowerCase()}</option>)}
         </select>
       </div>
 
@@ -210,7 +216,7 @@ export default function PaymentsPage() {
                 <Th>Date</Th>
                 <Th className="text-right">Amount</Th>
                 <Th>Status</Th>
-                {isAdmin && <Th>Actions</Th>}
+                <Th>Actions</Th>
               </tr>
             }
             empty={!isLoading && data?.items.length === 0 ? <EmptyState title="No transactions match" /> : undefined}
@@ -235,29 +241,35 @@ export default function PaymentsPage() {
                     </Td>
                     <Td className="whitespace-nowrap">
                       {t.scheduledFor ? formatDay(t.scheduledFor) : formatDateTime(t.createdAt)}
-                      {t.authorizedBy && <p className="text-[11.5px] text-slate-400">Authorized by {t.authorizedBy.fullName}</p>}
                     </Td>
                     <Td className="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{money(t.amount, t.currency)}</Td>
                     <Td><Badge tone={TXN_TONE[t.status]}>{t.status.charAt(0) + t.status.slice(1).toLowerCase()}</Badge></Td>
-                    {isAdmin && (
-                      <Td>
-                        <div className="flex justify-end gap-1">
-                          {ACTIONS[t.status]?.map((a) => (
-                            <Button key={a.action} size="sm" variant={a.variant} loading={busy === `${t.id}:${a.action}`} onClick={() => act(t, a.action)}>
-                              {a.label}
-                            </Button>
-                          ))}
+                    <Td>
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                        {t.unread && (
+                          <IconButton label="Mark payment reviewed" disabled={review.isPending} onClick={() => review.mutate({ kind: 'PAYMENT', id: t.id, version: t.reviewVersion }, {
+                            onError: (error) => toast.error(errorMessage(error)),
+                          })}>
+                            <CheckCheck className="h-4 w-4" />
+                          </IconButton>
+                        )}
+                        {isAdmin && t.status === 'PENDING' && ACTIONS.map(({ action, variant, label, icon: Icon }) => (
+                          <Button key={action} size="sm" variant={variant} icon={<Icon className="h-4 w-4" />} loading={busy === `${t.id}:${action}`} disabled={!!busy} onClick={() => act(t, action)}>
+                            {label}
+                          </Button>
+                        ))}
+                        {isAdmin && (
                           <IconButton label="Delete transaction" className="hover:text-rose-600" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 className="h-4 w-4" /></IconButton>
-                        </div>
-                      </Td>
-                    )}
+                        )}
+                      </div>
+                    </Td>
                   </tr>
                 ))}
           </Table>
           {data && <Pagination page={page} pageSize={data.pageSize} total={data.total} onPage={setPage} />}
         </div>
       )}
-      <NewTransactionModal open={creating} onClose={() => setCreating(false)} onDone={() => void qc.invalidateQueries({ queryKey: ['transactions'] })} />
+      <NewTransactionModal open={creating} onClose={() => setCreating(false)} onDone={refresh} />
       {deleting && (
         <DeleteRecordDialog
           target={{ resource: 'transactions', id: deleting.id, label: deleting.reference }}

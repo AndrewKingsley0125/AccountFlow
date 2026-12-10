@@ -2,17 +2,24 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarPlus, Pencil, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, CheckCheck, Pencil, Trash2 } from 'lucide-react';
 import { api, errorMessage, fieldErrors, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { FREQUENCY_LABEL, formatDay, money } from '@/lib/format';
+import { FREQUENCY_LABEL, NETWORK_LABEL, formatDay, money } from '@/lib/format';
+import { qk, useRecordReview } from '@/lib/queries';
 import { Badge, Button, EmptyState, ErrorState, IconButton, Modal, PageHeader, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
+import { WalletAddress } from '@/components/WalletAddress';
 import { ScheduleFields, scheduleToPayload, validateSchedule, type ScheduleValues } from '@/components/orders/forms';
-import type { Schedule } from '@/types';
+import type { Schedule, Wallet } from '@/types';
 
 interface Row extends Schedule {
+  updatedAt: string;
   nextPaymentDate: string | null;
+  dueToday: boolean;
+  unread: boolean;
+  withdrawalReference: string | null;
+  canWithdraw: boolean;
   bankAccount: {
     id: number;
     bankName: string;
@@ -20,6 +27,7 @@ interface Row extends Schedule {
     owner: { id: number; fullName: string; email: string } | null;
     accountHolderName: string;
     order: { id: number; orderNumber: string };
+    wallets: Pick<Wallet, 'id' | 'network' | 'address'>[];
   };
 }
 
@@ -27,15 +35,18 @@ export default function SchedulesPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
+  const review = useRecordReview();
   const { data = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['schedules'],
     queryFn: () => unwrap(api.get<{ schedules: Row[] }>('/admin/payment-schedules')).then((d) => d.schedules),
+    refetchInterval: 30_000,
   });
   const [editing, setEditing] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [values, setValues] = useState<ScheduleValues>({ frequency: 'BIWEEKLY', firstPaymentDate: '', amount: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<number | 'save' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [withdrawing, setWithdrawing] = useState<number | null>(null);
 
   function edit(s: Row) {
     setEditing(s);
@@ -48,31 +59,44 @@ export default function SchedulesPage() {
     const e = validateSchedule(values);
     setErrors(e);
     if (Object.keys(e).length) return;
-    setBusy('save');
+    setBusy(true);
     try {
       await api.put(`/admin/bank-accounts/${editing.bankAccount.id}/schedule`, scheduleToPayload(values));
       toast.success('Schedule updated');
       setEditing(null);
       void qc.invalidateQueries({ queryKey: ['schedules'] });
+      void qc.invalidateQueries({ queryKey: qk.reviewCounts });
     } catch (err) {
       setErrors(fieldErrors(err));
       toast.error(errorMessage(err));
     } finally {
-      setBusy(null);
+      setBusy(false);
     }
   }
 
-  async function generate(s: Row) {
-    setBusy(s.id);
+  async function withdraw(schedule: Row) {
+    if (!schedule.nextPaymentDate || withdrawing !== null) return;
+    setWithdrawing(schedule.id);
     try {
-      const { data } = await api.post<{ transaction: { reference: string } }>(`/admin/payment-schedules/${s.id}/generate`);
-      toast.success(`Pending payment ${data.transaction.reference} created – authorize it on the Payments page`);
+      const { data } = await api.post<{ transaction: { reference: string } }>(`/admin/payment-schedules/${schedule.id}/withdraw`, {
+        date: schedule.nextPaymentDate, version: schedule.updatedAt,
+      });
+      toast.success(`${data.transaction.reference} added to Payments as pending`);
       void qc.invalidateQueries({ queryKey: ['transactions'] });
-    } catch (err) {
-      toast.error(errorMessage(err));
+    } catch (error) {
+      toast.error(errorMessage(error));
     } finally {
-      setBusy(null);
+      void qc.invalidateQueries({ queryKey: ['schedules'] });
+      void qc.invalidateQueries({ queryKey: qk.reviewCounts });
+      setWithdrawing(null);
     }
+  }
+
+  function markReviewed(schedule: Row) {
+    if (!schedule.nextPaymentDate) return;
+    review.mutate({ kind: 'PAYMENT_SCHEDULE', id: schedule.id, version: schedule.nextPaymentDate }, {
+      onError: (error) => toast.error(errorMessage(error)),
+    });
   }
 
   return (
@@ -87,12 +111,13 @@ export default function SchedulesPage() {
               <tr>
                 <Th>Customer</Th>
                 <Th>Account</Th>
+                <Th>Wallet address</Th>
                 <Th>Frequency</Th>
                 <Th>Amount</Th>
                 <Th>First payment</Th>
                 <Th>Next payment</Th>
                 <Th>Status</Th>
-                {isAdmin && <Th />}
+                <Th>Actions</Th>
               </tr>
             }
             empty={!isLoading && data.length === 0 ? <EmptyState title="No payment schedules" description="Configure schedules when completing orders." /> : undefined}
@@ -103,25 +128,57 @@ export default function SchedulesPage() {
                   <tr key={s.id}>
                     <Td>
                       <p className="font-medium text-slate-800">{s.bankAccount.owner?.fullName ?? s.bankAccount.accountHolderName}</p>
-                      <Link to={`/admin/orders?order=${s.bankAccount.order.id}`} className="text-[12px] text-brand-700 hover:underline">{s.bankAccount.order.orderNumber}</Link>
+                      {isAdmin ? (
+                        <Link to={`/admin/orders?order=${s.bankAccount.order.id}`} className="text-[12px] text-brand-700 hover:underline">{s.bankAccount.order.orderNumber}</Link>
+                      ) : (
+                        <p className="text-[12px] text-slate-500">{s.bankAccount.order.orderNumber}</p>
+                      )}
                     </Td>
                     <Td className="whitespace-nowrap">{s.bankAccount.bankName} · ****{s.bankAccount.accountLast4}</Td>
+                    <Td className="min-w-[220px]">
+                      {s.bankAccount.wallets.length ? (
+                        <ul className="max-w-[360px] space-y-2">
+                          {s.bankAccount.wallets.map((wallet) => (
+                            <li key={wallet.id}>
+                              <p className="text-xs text-slate-500">{NETWORK_LABEL[wallet.network]}</p>
+                              <WalletAddress address={wallet.address} />
+                            </li>
+                          ))}
+                        </ul>
+                      ) : <span className="text-xs text-slate-500">No wallet linked</span>}
+                    </Td>
                     <Td className="whitespace-nowrap">{FREQUENCY_LABEL[s.frequency]}</Td>
-                    <Td className="whitespace-nowrap font-medium">{s.amount ? money(s.amount, s.currency) : '—'}</Td>
+                    <Td className="whitespace-nowrap font-medium">
+                      {s.amount && Number(s.amount) > 0 ? money(s.amount, s.currency) : s.dueToday ? 'Amount needed' : '—'}
+                    </Td>
                     <Td className="whitespace-nowrap">{formatDay(s.firstPaymentDate)}</Td>
-                    <Td className="whitespace-nowrap font-medium text-slate-900">{formatDay(s.nextPaymentDate)}</Td>
-                    <Td>{s.isActive ? <Badge tone="green">Active</Badge> : <Badge>Paused</Badge>}</Td>
-                    {isAdmin && (
-                      <Td>
-                        <div className="flex justify-end gap-1">
-                          <Button size="sm" variant="ghost" icon={<CalendarPlus className="h-3.5 w-3.5" />} loading={busy === s.id} disabled={!s.isActive || !s.amount} onClick={() => generate(s)} title="Create the next payment as a pending transaction">
-                            Queue next
+                    <Td className="whitespace-nowrap font-medium text-slate-900">
+                      {formatDay(s.nextPaymentDate)}
+                      {s.dueToday && <p className="text-xs text-brand-700">Due today</p>}
+                    </Td>
+                    <Td>
+                      {s.isActive ? <Badge tone="green">Active</Badge> : <Badge>Paused</Badge>}
+                      {s.withdrawalReference && <p className="mt-1 text-xs text-slate-500">{s.withdrawalReference}</p>}
+                    </Td>
+                    <Td>
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                        {s.unread && (
+                          <IconButton label="Mark schedule reviewed" disabled={review.isPending} onClick={() => markReviewed(s)}>
+                            <CheckCheck className="h-4 w-4" />
+                          </IconButton>
+                        )}
+                        {isAdmin ? (
+                          <>
+                            <IconButton label="Edit schedule" onClick={() => edit(s)}><Pencil className="h-4 w-4" /></IconButton>
+                            <IconButton label="Delete payment schedule" className="hover:text-rose-600" onClick={() => setDeleting(s)}><Trash2 className="h-4 w-4" /></IconButton>
+                          </>
+                        ) : s.canWithdraw ? (
+                          <Button size="sm" variant="secondary" icon={<ArrowDownToLine className="h-3.5 w-3.5" />} loading={withdrawing === s.id} disabled={withdrawing !== null} onClick={() => withdraw(s)}>
+                            Withdraw
                           </Button>
-                          <IconButton label="Edit schedule" onClick={() => edit(s)}><Pencil className="h-4 w-4" /></IconButton>
-                          <IconButton label="Delete payment schedule" className="hover:text-rose-600" disabled={busy === s.id} onClick={() => setDeleting(s)}><Trash2 className="h-4 w-4" /></IconButton>
-                        </div>
-                      </Td>
-                    )}
+                        ) : null}
+                      </div>
+                    </Td>
                   </tr>
                 ))}
           </Table>
@@ -136,7 +193,7 @@ export default function SchedulesPage() {
         footer={
           <>
             <Button variant="secondary" onClick={() => setEditing(null)}>Cancel</Button>
-            <Button loading={busy === 'save'} onClick={save}>Save schedule</Button>
+            <Button loading={busy} onClick={save}>Save schedule</Button>
           </>
         }
       >

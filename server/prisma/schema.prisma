@@ -74,6 +74,13 @@ enum TransactionStatus {
   CANCELLED
 }
 
+enum ReviewKind {
+  ORDER
+  BANK_ACCOUNT
+  PAYMENT_SCHEDULE
+  PAYMENT
+}
+
 // ─────────────────────────── Identity & access ───────────────────────────
 
 model Role {
@@ -113,8 +120,20 @@ model User {
   createdTransactions    Transaction[]        @relation("TxnCreator")
   authorizedTransactions Transaction[]        @relation("TxnAuthorizer")
   auditLogs              AuditLog[]
+  recordReviews          RecordReview[]
 
   @@map("users")
+}
+
+model RecordReview {
+  userId          Int
+  kind            ReviewKind
+  recordId        Int
+  reviewedVersion DateTime
+  user            User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, kind, recordId])
+  @@map("record_reviews")
 }
 
 model UserRole {
@@ -337,6 +356,7 @@ model Wallet {
 model Transaction {
   id             Int               @id @default(autoincrement())
   reference      String            @unique @db.VarChar(24)
+  withdrawalKey  String?           @unique @db.VarChar(32)
   bankAccountId  Int
   walletId       Int?
   type           TransactionType

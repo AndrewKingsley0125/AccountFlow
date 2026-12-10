@@ -6,7 +6,7 @@ export type DocumentSummary = 'MISSING' | 'PARTIAL' | 'UPLOADED' | 'VERIFIED' | 
 export type PaymentFrequency = 'WEEKLY' | 'BIWEEKLY' | 'SEMI_MONTHLY' | 'MONTHLY';
 export type WalletNetwork = 'ETHEREUM' | 'POLYGON' | 'BASE' | 'BITCOIN' | 'SOLANA';
 export type TransactionType = 'PAYMENT' | 'TRANSFER' | 'ADJUSTMENT';
-export type TransactionStatus = 'PENDING' | 'AUTHORIZED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type TransactionStatus = 'PENDING' | 'COMPLETED' | 'FAILED';
 
 export interface UserRef {
   id: number;

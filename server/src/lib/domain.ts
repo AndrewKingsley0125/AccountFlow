@@ -106,3 +106,12 @@ export function nextPaymentDate(first: Date, frequency: PaymentFrequency, from =
 }
 
 export const toDateOnly = (s: string) => new Date(`${s}T00:00:00.000Z`);
+
+const paymentCalendar = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
+export function paymentToday(now = new Date()): Date {
+  const { year, month, day } = Object.fromEntries(paymentCalendar.formatToParts(now).map(({ type, value }) => [type, value]));
+  return toDateOnly(`${year}-${month}-${day}`);
+}

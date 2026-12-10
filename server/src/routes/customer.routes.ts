@@ -13,6 +13,7 @@ import { licenseUpload, type LicenseFiles } from '../middleware/upload';
 import { codeField, customerOrderSchema, emailField, paginationSchema } from '../schemas';
 import { confirmCode, issueCode, signBankEmailToken, verifyBankEmailToken } from '../services/verification.service';
 import { createOrder, replaceDocuments } from '../services/orders.service';
+import { paymentStatusGroups, presentPayment } from '../services/payments.service';
 import {
   bankAccountSafeSelect,
   documentMetaSelect,
@@ -165,7 +166,7 @@ customerRouter.get('/overview', async (req, res) => {
     prisma.wallet.findMany({ where: { ownerId, isVerified: true }, select: walletSelect, orderBy: { createdAt: 'asc' } }),
   ]);
   const upcoming = await prisma.transaction.findFirst({
-    where: { bankAccount: { ownerId }, type: 'PAYMENT', status: { in: ['PENDING', 'AUTHORIZED'] } },
+    where: { bankAccount: { ownerId }, type: 'PAYMENT', status: { in: paymentStatusGroups.PENDING } },
     orderBy: { scheduledFor: 'asc' },
     select: transactionSelect,
   });
@@ -178,8 +179,8 @@ customerRouter.get('/overview', async (req, res) => {
     accounts: accounts.map(withNextPayment),
     orders: orders.map(({ documents, ...o }) => ({ ...o, documentStatus: summarizeDocuments(documents) })),
     wallets,
-    recentTransactions,
-    upcomingPayment: upcoming,
+    recentTransactions: recentTransactions.map(presentPayment),
+    upcomingPayment: upcoming ? presentPayment(upcoming) : null,
     totals: { paidAmount: paid._sum.amount ?? 0, paidCount: paid._count },
   });
 });
@@ -204,5 +205,5 @@ customerRouter.get('/transactions', async (req, res) => {
     prisma.transaction.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize, select: transactionSelect }),
     prisma.transaction.count({ where }),
   ]);
-  res.json({ items, total, page, pageSize });
+  res.json({ items: items.map(presentPayment), total, page, pageSize });
 });

@@ -5,7 +5,7 @@ import { FileText, Trash2 } from 'lucide-react';
 import { BankAccountNumber } from '@/components/BankAccountNumber';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { useAuth } from '@/lib/auth';
-import { bankAccountsQuery } from '@/lib/queries';
+import { bankAccountsQuery, useRecordReview } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, money } from '@/lib/format';
 import { Button, EmptyState, ErrorState, IconButton, InfoItem, Modal, PageHeader, SearchInput, SectionTitle, Skeleton, Table, Td, Th } from '@/components/ui';
 import type { BankAccountRow as Row } from '@/types';
@@ -78,6 +78,7 @@ export default function BankAccountsPage() {
   const [selected, setSelected] = useState<Row | null>(null);
   const [deleting, setDeleting] = useState<Row | null>(null);
   const canReveal = hasRole('ADMIN');
+  const { mutate: markReviewed } = useRecordReview();
   const { data = [], isLoading, isError, refetch } = useQuery({
     ...bankAccountsQuery(search, ownerId),
     placeholderData: (previous, query) => query?.queryKey[2] === ownerId ? previous : undefined,
@@ -152,7 +153,10 @@ export default function BankAccountsPage() {
                     <Td className="whitespace-nowrap text-slate-500">{formatDate(a.verifiedAt)}</Td>
                     <Td className="whitespace-nowrap">
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setSelected(a)}>
+                        <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => {
+                          setSelected(a);
+                          markReviewed({ kind: 'BANK_ACCOUNT', id: a.id, version: a.createdAt });
+                        }}>
                           View details
                         </Button>
                         {canReveal && <IconButton label="Delete bank account" className="hover:text-rose-600" onClick={() => setDeleting(a)}><Trash2 className="h-4 w-4" /></IconButton>}

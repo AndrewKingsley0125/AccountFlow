@@ -4,16 +4,18 @@ import rateLimit from 'express-rate-limit';
 import { config } from '../../config';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { badRequest, conflict, forbidden, idParam, notFound, parse } from '../../lib/errors';
 import { audit, actorOf } from '../../lib/audit';
 import { decrypt, randomReference } from '../../lib/crypto';
-import { isValidWalletAddress, looksLikeSecret, nextPaymentDate, toDateOnly } from '../../lib/domain';
-import { requireRole } from '../../middleware/auth';
+import { isValidWalletAddress, looksLikeSecret, nextPaymentDate, paymentToday, toDateOnly } from '../../lib/domain';
+import { isAdmin, requireRole } from '../../middleware/auth';
 import { customerInfoSchema, paginationSchema, scheduleSchema, staffSchema, transactionSchema, walletSchema, walletVerifySchema } from '../../schemas';
 import { upsertSchedule } from '../../services/orders.service';
 import { deleteBankAccounts, deleteWallets } from '../../services/deletion.service';
+import { paymentReviewVersion, paymentStatus, paymentStatusGroups, presentPayment, withdrawalKey } from '../../services/payments.service';
+import { reviewedVersions, saveReview } from '../../services/record-reviews.service';
 import {
   bankAccountSafeSelect,
   toPublicUser,
@@ -342,7 +344,12 @@ managementRouter.put('/bank-accounts/:id/schedule', adminOnly, async (req, res) 
 });
 
 // ── Payment schedules ────────────────────────────────────────────
-managementRouter.get('/payment-schedules', adminOnly, async (_req, res) => {
+function legacyScheduledPayment(today: Date): Prisma.TransactionWhereInput {
+  return { type: 'PAYMENT', description: 'Scheduled payment', scheduledFor: today, status: { not: 'CANCELLED' } };
+}
+
+managementRouter.get('/payment-schedules', async (req, res) => {
+  const today = paymentToday();
   const schedules = await prisma.paymentSchedule.findMany({
     orderBy: { firstPaymentDate: 'asc' },
     include: {
@@ -353,14 +360,88 @@ managementRouter.get('/payment-schedules', adminOnly, async (_req, res) => {
           accountHolderName: true,
           accountLast4: true,
           owner: { select: { id: true, fullName: true, email: true } },
-          order: { select: { id: true, orderNumber: true } },
+          order: { select: { id: true, orderNumber: true, status: true } },
+          wallets: { orderBy: { id: 'asc' }, select: { id: true, network: true, address: true } },
         },
       },
     },
   });
+  const dated = schedules.map((s) => ({ ...s, nextPaymentDate: s.isActive ? nextPaymentDate(s.firstPaymentDate, s.frequency, today) : null }));
+  const due = dated.filter((s) => s.nextPaymentDate && +s.nextPaymentDate === +today);
+  const [reviews, withdrawals] = await Promise.all([
+    reviewedVersions(req.user!.id, 'PAYMENT_SCHEDULE', due.map((s) => s.id)),
+    due.length ? prisma.transaction.findMany({
+      where: {
+        OR: [
+          { withdrawalKey: { in: due.map((s) => withdrawalKey(s.bankAccountId, today)) } },
+          { ...legacyScheduledPayment(today), bankAccountId: { in: due.map((s) => s.bankAccountId) } },
+        ],
+      },
+      orderBy: { id: 'asc' },
+      select: { bankAccountId: true, reference: true },
+    }) : [],
+  ]);
+  const requests = new Map(withdrawals.map((row) => [row.bankAccountId, row.reference]));
   res.json({
-    schedules: schedules.map((s) => ({ ...s, nextPaymentDate: s.isActive ? nextPaymentDate(s.firstPaymentDate, s.frequency) : null })),
+    schedules: dated.map((s) => {
+      const dueToday = s.nextPaymentDate !== null && +s.nextPaymentDate === +today;
+      const withdrawalReference = dueToday ? requests.get(s.bankAccountId) ?? null : null;
+      return {
+        ...s,
+        dueToday,
+        unread: dueToday && (reviews.get(s.id)?.getTime() ?? -Infinity) < +today,
+        withdrawalReference,
+        canWithdraw: !isAdmin(req) && dueToday && !withdrawalReference && !!s.amount?.gt(0) && s.bankAccount.order.status === 'COMPLETED',
+      };
+    }),
   });
+});
+
+managementRouter.post('/payment-schedules/:id/withdraw', requireRole('CREATOR'), async (req, res) => {
+  if (isAdmin(req)) throw forbidden('Only Creators can request a scheduled payment');
+  const id = idParam(req.params.id, 'Schedule');
+  const { date, version } = parse(z.object({ date: z.string().datetime(), version: z.string().datetime() }), req.body);
+  try {
+    const payment = await prisma.$transaction(async (tx) => {
+      const schedule = await tx.paymentSchedule.findUnique({ where: { id }, include: { bankAccount: { select: { order: { select: { status: true } } } } } });
+      if (!schedule) throw notFound('Schedule');
+      if (schedule.updatedAt.toISOString() !== version) throw conflict('The schedule changed. Review it before requesting payment.');
+      const today = paymentToday();
+      if (!schedule.isActive || date !== today.toISOString() || +nextPaymentDate(schedule.firstPaymentDate, schedule.frequency, today) !== +today) {
+        throw conflict('Only schedules due today can be withdrawn');
+      }
+      if (!schedule.amount?.gt(0)) throw badRequest('Set a payment amount on the schedule first');
+      if (schedule.bankAccount.order.status !== 'COMPLETED') throw conflict('Payments require a completed account');
+      if (await tx.transaction.findFirst({
+        where: { ...legacyScheduledPayment(today), bankAccountId: schedule.bankAccountId },
+        select: { id: true },
+      })) throw conflict('A payment request already exists for this schedule today');
+
+      const transaction = await tx.transaction.create({
+        data: {
+          reference: randomReference('PAY'),
+          withdrawalKey: withdrawalKey(schedule.bankAccountId, today),
+          bankAccountId: schedule.bankAccountId,
+          type: 'PAYMENT',
+          amount: schedule.amount,
+          currency: schedule.currency,
+          description: 'Scheduled withdrawal request',
+          scheduledFor: today,
+          createdById: req.user!.id,
+        },
+        select: transactionSelect,
+      });
+      await saveReview(tx, req.user!.id, 'PAYMENT_SCHEDULE', id, today);
+      await audit({ ...actorOf(req), action: 'transaction.withdrawal_requested', entityType: 'BankAccount', entityId: schedule.bankAccountId, metadata: { reference: transaction.reference, scheduleId: id } }, tx);
+      return transaction;
+    });
+    res.status(201).json({ transaction: payment });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' && String(error.meta?.target).includes('withdrawalKey')) {
+      throw conflict('A payment request already exists for this schedule today');
+    }
+    throw error;
+  }
 });
 
 managementRouter.delete('/payment-schedules/:id', adminOnly, async (req, res) => {
@@ -370,33 +451,6 @@ managementRouter.delete('/payment-schedules/:id', adminOnly, async (req, res) =>
     await audit({ ...actorOf(req), action: 'schedule.deleted', entityType: 'BankAccount', entityId: schedule.bankAccountId, metadata: { scheduleId: id } }, tx);
   });
   res.sendStatus(204);
-});
-
-/** Create the next scheduled payment as a PENDING transaction. */
-managementRouter.post('/payment-schedules/:id/generate', adminOnly, async (req, res) => {
-  const id = idParam(req.params.id, 'Schedule');
-  const s = await prisma.paymentSchedule.findUnique({ where: { id } });
-  if (!s) throw notFound('Schedule');
-  if (!s.isActive) throw badRequest('Schedule is inactive');
-  if (!s.amount) throw badRequest('Set a payment amount on the schedule first');
-  const date = nextPaymentDate(s.firstPaymentDate, s.frequency);
-  const dup = await prisma.transaction.findFirst({ where: { bankAccountId: s.bankAccountId, type: 'PAYMENT', scheduledFor: date, status: { not: 'CANCELLED' } } });
-  if (dup) throw conflict(`A payment for ${date.toISOString().slice(0, 10)} already exists (${dup.reference})`);
-  const txn = await prisma.transaction.create({
-    data: {
-      reference: randomReference('PAY'),
-      bankAccountId: s.bankAccountId,
-      type: 'PAYMENT',
-      amount: s.amount,
-      currency: s.currency,
-      description: 'Scheduled payment',
-      scheduledFor: date,
-      createdById: req.user!.id,
-    },
-    select: transactionSelect,
-  });
-  await audit({ ...actorOf(req), action: 'transaction.created', entityType: 'BankAccount', entityId: s.bankAccountId, metadata: { reference: txn.reference, amount: String(txn.amount) } });
-  res.status(201).json({ transaction: txn });
 });
 
 // ── Wallets ──────────────────────────────────────────────────────
@@ -497,15 +551,15 @@ managementRouter.delete('/wallets/:id', adminOnly, async (req, res) => {
 const txnQuery = paginationSchema.extend({
   search: z.string().trim().max(100).optional(),
   type: z.enum(['PAYMENT', 'TRANSFER', 'ADJUSTMENT']).optional(),
-  status: z.enum(['PENDING', 'AUTHORIZED', 'COMPLETED', 'FAILED', 'CANCELLED']).optional(),
+  status: z.enum(['PENDING', 'COMPLETED', 'FAILED']).optional(),
   bankAccountId: z.coerce.number().int().positive().optional(),
 });
 
-managementRouter.get('/transactions', adminOnly, async (req, res) => {
+managementRouter.get('/transactions', async (req, res) => {
   const q = parse(txnQuery, req.query);
   const where: Prisma.TransactionWhereInput = {
     ...(q.type ? { type: q.type } : {}),
-    ...(q.status ? { status: q.status } : {}),
+    ...(q.status ? { status: { in: paymentStatusGroups[q.status] } } : {}),
     ...(q.bankAccountId ? { bankAccountId: q.bankAccountId } : {}),
     ...(q.search
       ? { OR: [{ reference: { contains: q.search } }, { description: { contains: q.search } }, { bankAccount: { owner: { fullName: { contains: q.search } } } }] }
@@ -516,7 +570,22 @@ managementRouter.get('/transactions', adminOnly, async (req, res) => {
     prisma.transaction.count({ where }),
     prisma.transaction.groupBy({ by: ['status'], where, _sum: { amount: true }, _count: { _all: true } }),
   ]);
-  res.json({ items, total, page: q.page, pageSize: q.pageSize, summary: sums.map((s) => ({ status: s.status, count: s._count._all, amount: s._sum.amount ?? 0 })) });
+  const reviews = await reviewedVersions(req.user!.id, 'PAYMENT', items.map((row) => row.id));
+  const summary = Object.keys(paymentStatusGroups).map((status) => {
+    const matching = sums.filter((row) => paymentStatus(row.status) === status);
+    return {
+      status,
+      count: matching.reduce((total, row) => total + row._count._all, 0),
+      amount: matching.reduce((total, row) => total.add(row._sum.amount ?? 0), new Prisma.Decimal(0)),
+    };
+  });
+  res.json({
+    items: items.map((row) => {
+      const reviewVersion = paymentReviewVersion(row);
+      return { ...presentPayment(row), reviewVersion, unread: (reviews.get(row.id)?.getTime() ?? -Infinity) < +reviewVersion };
+    }),
+    total, page: q.page, pageSize: q.pageSize, summary,
+  });
 });
 
 managementRouter.post('/transactions', adminOnly, async (req, res) => {
@@ -548,13 +617,6 @@ managementRouter.post('/transactions', adminOnly, async (req, res) => {
   res.status(201).json({ transaction: txn });
 });
 
-const TXN_ACTIONS = {
-  authorize: { from: ['PENDING'], to: 'AUTHORIZED' },
-  complete: { from: ['AUTHORIZED'], to: 'COMPLETED' },
-  fail: { from: ['PENDING', 'AUTHORIZED'], to: 'FAILED' },
-  cancel: { from: ['PENDING', 'AUTHORIZED'], to: 'CANCELLED' },
-} as const;
-
 managementRouter.delete('/transactions/:id', adminOnly, async (req, res) => {
   const id = idParam(req.params.id, 'Transaction');
   await prisma.$transaction(async (tx) => {
@@ -569,23 +631,24 @@ managementRouter.delete('/transactions/:id', adminOnly, async (req, res) => {
 
 managementRouter.post('/transactions/:id/:action', adminOnly, async (req, res) => {
   const id = idParam(req.params.id, 'Transaction');
-  const action = String(req.params.action) as keyof typeof TXN_ACTIONS;
-  if (!Object.hasOwn(TXN_ACTIONS, action)) throw notFound('Action');
-  const rule = TXN_ACTIONS[action];
-  const txn = await prisma.transaction.findUnique({ where: { id } });
-  if (!txn) throw notFound('Transaction');
-  if (!(rule.from as readonly string[]).includes(txn.status)) throw conflict(`Cannot ${action} a ${txn.status.toLowerCase()} transaction`);
-
-  const updated = await prisma.transaction.update({
-    where: { id },
-    data: {
-      status: rule.to,
-      ...(action === 'authorize' ? { authorizedById: req.user!.id, authorizedAt: new Date() } : {}),
-      ...(action === 'complete' || action === 'fail' ? { processedAt: new Date() } : {}),
-    },
-    select: transactionSelect,
+  const action = String(req.params.action);
+  if (action !== 'confirm' && action !== 'fail') throw notFound('Action');
+  const updated = await prisma.$transaction(async (tx) => {
+    const processedAt = new Date();
+    const result = await tx.transaction.updateMany({
+      where: { id, status: { in: paymentStatusGroups.PENDING } },
+      data: {
+        status: action === 'confirm' ? 'COMPLETED' : 'FAILED',
+        processedAt,
+        ...(action === 'confirm' ? { authorizedById: req.user!.id, authorizedAt: processedAt } : {}),
+      },
+    });
+    const transaction = await tx.transaction.findUniqueOrThrow({ where: { id }, select: transactionSelect });
+    if (!result.count) throw conflict('This payment has already been processed');
+    await saveReview(tx, req.user!.id, 'PAYMENT', id, processedAt);
+    await audit({ ...actorOf(req), action: `transaction.${action}`, entityType: 'BankAccount', entityId: transaction.bankAccount.id, metadata: { reference: transaction.reference } }, tx);
+    return transaction;
   });
-  await audit({ ...actorOf(req), action: `transaction.${action}`, entityType: 'BankAccount', entityId: txn.bankAccountId, metadata: { reference: txn.reference } });
   res.json({ transaction: updated });
 });
 

@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { AlertTriangle, Bell, CheckCheck, ChevronDown, Inbox, Landmark, LogOut, Menu, UserCog, X } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { api, unwrap } from '@/lib/api';
-import { qk } from '@/lib/queries';
+import { qk, type ReviewCounts } from '@/lib/queries';
 import { STATUS_META } from '@/lib/status';
 import { timeAgo } from '@/lib/format';
 import { Avatar } from '@/components/ui';
@@ -200,6 +200,7 @@ export interface NavItem {
   label: string;
   icon: ComponentType<{ className?: string }>;
   end?: boolean;
+  count?: keyof ReviewCounts;
 }
 
 function Logo() {
@@ -270,7 +271,7 @@ function UserMenu({ placement, accountPath }: { placement: 'top' | 'bottom'; acc
   );
 }
 
-function Sidebar({ nav, userPlacement, accountPath, onNavigate }: { nav: NavItem[]; userPlacement: 'top' | 'bottom'; accountPath: string; onNavigate?: () => void }) {
+function Sidebar({ nav, counts, userPlacement, accountPath, onNavigate }: { nav: NavItem[]; counts?: ReviewCounts; userPlacement: 'top' | 'bottom'; accountPath: string; onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-navy-800 px-3 pb-4 pt-6">
       <Logo />
@@ -280,7 +281,7 @@ function Sidebar({ nav, userPlacement, accountPath, onNavigate }: { nav: NavItem
         </div>
       )}
       <nav className="mt-6 flex-1 space-y-1 overflow-y-auto">
-        {nav.map(({ to, label, icon: Icon, end }) => (
+        {nav.map(({ to, label, icon: Icon, end, count }) => (
           <NavLink
             key={to}
             to={to}
@@ -294,7 +295,12 @@ function Sidebar({ nav, userPlacement, accountPath, onNavigate }: { nav: NavItem
             }
           >
             <Icon className="h-[18px] w-[18px] shrink-0 opacity-90" />
-            {label}
+            <span className="min-w-0 flex-1">{label}</span>
+            {count && !!counts?.[count] && (
+              <span className="shrink-0 rounded-full bg-brand-500 px-1.5 text-xs font-semibold tabular-nums text-white" aria-label={`${counts[count]} unreviewed`}>
+                {counts[count]}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>
@@ -308,6 +314,14 @@ function Sidebar({ nav, userPlacement, accountPath, onNavigate }: { nav: NavItem
 }
 
 export function AppShell({ nav, userPlacement, accountPath, topbar }: { nav: NavItem[]; userPlacement: 'top' | 'bottom'; accountPath: string; topbar?: ReactNode }) {
+  const { isStaff } = useAuth();
+  const { data: counts } = useQuery({
+    queryKey: qk.reviewCounts,
+    queryFn: ({ signal }) => unwrap(api.get<ReviewCounts>('/admin/reviews/counts', { signal })),
+    enabled: isStaff,
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setMobileOpen(false), [location.pathname]);
@@ -316,7 +330,7 @@ export function AppShell({ nav, userPlacement, accountPath, topbar }: { nav: Nav
     <div className="flex min-h-screen">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[240px] lg:block">
-        <Sidebar nav={nav} userPlacement={userPlacement} accountPath={accountPath} />
+        <Sidebar nav={nav} counts={counts} userPlacement={userPlacement} accountPath={accountPath} />
       </aside>
 
       {/* Mobile sidebar */}
@@ -324,7 +338,7 @@ export function AppShell({ nav, userPlacement, accountPath, topbar }: { nav: Nav
         <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 animate-fade-in bg-slate-900/50" onClick={() => setMobileOpen(false)} />
           <div className="relative h-full w-[260px] animate-[slide-in-left_.2s_ease-out]">
-            <Sidebar nav={nav} userPlacement={userPlacement} accountPath={accountPath} onNavigate={() => setMobileOpen(false)} />
+            <Sidebar nav={nav} counts={counts} userPlacement={userPlacement} accountPath={accountPath} onNavigate={() => setMobileOpen(false)} />
             <button className="absolute right-3 top-6 rounded-lg p-1.5 text-slate-300 hover:bg-white/10" onClick={() => setMobileOpen(false)} aria-label="Close menu">
               <X className="h-5 w-5" />
             </button>

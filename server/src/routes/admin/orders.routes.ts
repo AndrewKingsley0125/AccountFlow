@@ -17,8 +17,9 @@ import {
   orderStatusEnum,
   statusChangeSchema,
 } from '../../schemas';
-import { changeStatus, createOrder, replaceDocuments, upsertBankAccount } from '../../services/orders.service';
+import { changeStatus, createOrder, creatorOrderVisibility, replaceDocuments, upsertBankAccount } from '../../services/orders.service';
 import { deleteBankAccounts } from '../../services/deletion.service';
+import { presentPayment } from '../../services/payments.service';
 import {
   bankAccountSafeSelect,
   documentMetaSelect,
@@ -30,15 +31,6 @@ import {
 } from '../../services/serializers';
 
 export const adminOrdersRouter = Router();
-
-function creatorOrderVisibility(userId: number): Prisma.OrderWhereInput {
-  return {
-    OR: [
-      { status: 'IN_PROGRESS' },
-      { status: 'COMPLETED', history: { some: { toStatus: 'COMPLETED', changedById: userId } } },
-    ],
-  };
-}
 
 adminOrdersRouter.get('/creator-dashboard', requireRole('CREATOR'), async (req, res) => {
   const visible = creatorOrderVisibility(req.user!.id);
@@ -184,7 +176,7 @@ adminOrdersRouter.get('/:id', async (req, res) => {
       hasSsn: !!ssnEnc && canReveal,
       bankAccount: order.bankAccount ? withNextPayment(order.bankAccount) : null,
       wallets,
-      transactions,
+      transactions: transactions.map(presentPayment),
       activity,
     },
   });

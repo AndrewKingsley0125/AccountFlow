@@ -10,6 +10,7 @@ import { customerRouter } from './routes/customer.routes';
 import { documentsRouter } from './routes/documents.routes';
 import { adminDocumentsRouter, adminOrdersRouter } from './routes/admin/orders.routes';
 import { managementRouter } from './routes/admin/management.routes';
+import { reviewsRouter } from './routes/admin/reviews.routes';
 import { authenticate, requireRole } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/error';
 
@@ -50,6 +51,7 @@ export function createApp() {
   admin.use(authenticate, requireRole('ADMIN', 'CREATOR'));
   admin.use('/orders', adminOrdersRouter);
   admin.use('/documents', adminDocumentsRouter);
+  admin.use('/reviews', reviewsRouter);
   admin.use('/', managementRouter);
   app.use('/api/admin', admin);
 

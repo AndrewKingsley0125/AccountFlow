@@ -59,10 +59,8 @@ export const DOC_META: Record<DocumentSummary, { label: string; tone: 'ok' | 'in
 
 export const TXN_TONE: Record<TransactionStatus, Tone> = {
   PENDING: 'amber',
-  AUTHORIZED: 'blue',
   COMPLETED: 'green',
   FAILED: 'red',
-  CANCELLED: 'slate',
 };
 
 /** Customer-facing steps. */

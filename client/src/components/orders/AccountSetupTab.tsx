@@ -4,9 +4,11 @@ import { toast } from 'sonner';
 import { BadgeCheck, CalendarClock, Eye, EyeOff, Landmark, Link2, Link2Off, Pencil, Plus, Wallet as WalletIcon } from 'lucide-react';
 import { api, errorMessage, fieldErrors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { qk } from '@/lib/queries';
 import { FREQUENCY_LABEL, NETWORK_LABEL, formatDate, formatDay, maskAddress, money } from '@/lib/format';
 import { TXN_TONE } from '@/lib/status';
-import { Badge, Button, CopyButton, EmptyState, Field, InfoItem, Modal, SectionTitle } from '@/components/ui';
+import { Badge, Button, EmptyState, Field, InfoItem, Modal, SectionTitle } from '@/components/ui';
+import { WalletAddress } from '@/components/WalletAddress';
 import type { OrderDetail, Wallet, WalletNetwork } from '@/types';
 import { BankAccountFields, ScheduleFields, emptyBankAccount, scheduleToPayload, validateBankAccount, validateSchedule, type BankAccountValues, type ScheduleValues } from './forms';
 
@@ -15,6 +17,8 @@ function useRefresh(orderId: number) {
   return () => {
     void qc.invalidateQueries({ queryKey: ['admin-order', orderId] });
     void qc.invalidateQueries({ queryKey: ['admin-orders'] });
+    void qc.invalidateQueries({ queryKey: ['schedules'] });
+    void qc.invalidateQueries({ queryKey: qk.reviewCounts });
   };
 }
 
@@ -236,10 +240,7 @@ function WalletRow({ wallet, order, isAdmin }: { wallet: Wallet; order: OrderDet
           <p className="min-w-0 break-words text-[13.5px] font-medium text-slate-800">{wallet.label}</p>
           <span className="text-[12px] text-slate-500">{NETWORK_LABEL[wallet.network]}</span>
         </div>
-        <div className="mt-0.5 flex items-center gap-1 font-mono text-[12.5px] text-slate-500">
-          <span className="whitespace-nowrap">{maskAddress(wallet.address)}</span>
-          <CopyButton value={wallet.address} label="Copy address" className="h-6 w-6 shrink-0" />
-        </div>
+        <WalletAddress address={wallet.address} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-center gap-1.5">

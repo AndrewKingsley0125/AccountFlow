@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { nextPaymentDate, summarizeDocuments } from '../lib/domain';
+import { nextPaymentDate, paymentToday, summarizeDocuments } from '../lib/domain';
 
 export const userPublicSelect = {
   id: true,
@@ -82,7 +82,7 @@ type BankAccountRow = Prisma.BankAccountGetPayload<{ select: typeof bankAccountS
 export const withNextPayment = <T extends Pick<BankAccountRow, 'schedule'>>(a: T) => ({
   ...a,
   nextPaymentDate:
-    a.schedule && a.schedule.isActive ? nextPaymentDate(a.schedule.firstPaymentDate, a.schedule.frequency) : null,
+    a.schedule && a.schedule.isActive ? nextPaymentDate(a.schedule.firstPaymentDate, a.schedule.frequency, paymentToday()) : null,
 });
 
 export const walletSelect = {
@@ -111,6 +111,7 @@ export const transactionSelect = {
   processedAt: true,
   authorizedAt: true,
   createdAt: true,
+  updatedAt: true,
   bankAccount: {
     select: { id: true, bankName: true, accountHolderName: true, accountLast4: true, owner: { select: { id: true, fullName: true, email: true } } },
   },

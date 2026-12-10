@@ -81,12 +81,12 @@ export default function App() {
 
   const adminNav: NavItem[] = [
     { to: '/admin', label: 'Dashboard', icon: Home, end: true },
-    { to: '/admin/orders', label: 'Orders', icon: Kanban },
+    { to: '/admin/orders', label: 'Orders', icon: Kanban, count: 'orders' },
     { to: '/admin/customers', label: 'Customers', icon: Users },
-    { to: '/admin/bank-accounts', label: 'Bank Accounts', icon: Building2 },
-    { to: '/admin/payment-schedules', label: 'Payment Schedules', icon: CalendarClock },
+    { to: '/admin/bank-accounts', label: 'Bank Accounts', icon: Building2, count: 'bankAccounts' },
+    { to: '/admin/payment-schedules', label: 'Payment Schedules', icon: CalendarClock, count: 'schedules' },
     { to: '/admin/wallets', label: 'Wallets', icon: Wallet },
-    { to: '/admin/payments', label: 'Payments', icon: CircleDollarSign },
+    { to: '/admin/payments', label: 'Payments', icon: CircleDollarSign, count: 'payments' },
     ...(hasRole('ADMIN') ? [{ to: '/admin/audit-logs', label: 'Audit Logs', icon: FileText }] : []),
     { to: '/admin/settings', label: 'Settings', icon: Settings },
   ];
@@ -110,7 +110,7 @@ export default function App() {
         path="/admin"
         element={
           <RequireAuth roles={['ADMIN', 'CREATOR']}>
-            <AppShell nav={isAdmin ? adminNav : adminNav.filter((item) => ['/admin', '/admin/orders', '/admin/settings'].includes(item.to))} userPlacement="top" accountPath="/admin/settings" />
+            <AppShell nav={isAdmin ? adminNav : adminNav.filter((item) => ['/admin', '/admin/orders', '/admin/payment-schedules', '/admin/payments', '/admin/settings'].includes(item.to))} userPlacement="top" accountPath="/admin/settings" />
           </RequireAuth>
         }
       >
@@ -118,9 +118,9 @@ export default function App() {
         <Route path="orders" element={<OrdersPage />} />
         <Route path="customers" element={<RequireAuth roles={['ADMIN']}><CustomersPage /></RequireAuth>} />
         <Route path="bank-accounts" element={<RequireAuth roles={['ADMIN']}><BankAccountsPage /></RequireAuth>} />
-        <Route path="payment-schedules" element={<RequireAuth roles={['ADMIN']}><SchedulesPage /></RequireAuth>} />
+        <Route path="payment-schedules" element={<SchedulesPage />} />
         <Route path="wallets" element={<RequireAuth roles={['ADMIN']}><WalletsPage /></RequireAuth>} />
-        <Route path="payments" element={<RequireAuth roles={['ADMIN']}><PaymentsPage /></RequireAuth>} />
+        <Route path="payments" element={<PaymentsPage />} />
         <Route path="audit-logs" element={<RequireAuth roles={['ADMIN']}><AuditLogsPage /></RequireAuth>} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>

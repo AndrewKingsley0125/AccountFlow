@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, unwrap } from './api';
 import type { BankAccountRow, OrderDetail, User } from '@/types';
 
@@ -9,7 +9,23 @@ export const qk = {
   creatorDashboard: ['creator-dashboard'] as const,
   stats: ['admin-stats'] as const,
   customerDirectory: ['customer-directory'] as const,
+  reviewCounts: ['review-counts'] as const,
 };
+
+export type ReviewCounts = { orders: number; bankAccounts: number; schedules: number; payments: number };
+
+export function useRecordReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, kind, version }: { id: number; kind: 'ORDER' | 'BANK_ACCOUNT' | 'PAYMENT_SCHEDULE' | 'PAYMENT'; version: string }) =>
+      api.post(`/admin/reviews/${id}`, { kind, version }),
+    onSuccess: (_, { kind }) => {
+      void qc.invalidateQueries({ queryKey: qk.reviewCounts });
+      if (kind === 'PAYMENT_SCHEDULE') void qc.invalidateQueries({ queryKey: ['schedules'] });
+      if (kind === 'PAYMENT') void qc.invalidateQueries({ queryKey: ['transactions'] });
+    },
+  });
+}
 
 type CustomerOption = Pick<User, 'id' | 'fullName' | 'email'>;
 

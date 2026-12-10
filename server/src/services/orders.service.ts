@@ -14,6 +14,15 @@ type Actor = { actorId: number | null; ip: string | null };
 export type BankAccountInput = z.infer<typeof bankAccountSchema>;
 export type ScheduleInput = z.infer<typeof scheduleSchema>;
 
+export function creatorOrderVisibility(userId: number): Prisma.OrderWhereInput {
+  return {
+    OR: [
+      { status: 'IN_PROGRESS' },
+      { status: 'COMPLETED', history: { some: { toStatus: 'COMPLETED', changedById: userId } } },
+    ],
+  };
+}
+
 async function nextOrderNumber(db: Db) {
   const last = await db.order.findFirst({ orderBy: { id: 'desc' }, select: { orderNumber: true } });
   const n = last ? parseInt(last.orderNumber.replace(/\D/g, ''), 10) : NaN;

@@ -42,6 +42,7 @@ export function DeleteRecordDialog({ target, onClose, onDeleted }: {
       onDeleted?.();
       onClose();
       if (target.resource === 'customers') void qc.invalidateQueries({ queryKey: qk.customerDirectory, refetchType: 'all' });
+      void qc.invalidateQueries({ queryKey: qk.reviewCounts });
       for (const key of ['customers', 'admin-orders', 'admin-order', 'admin-stats', 'creator-dashboard', 'bank-accounts', 'schedules', 'wallets', 'transactions', 'audit']) {
         void qc.invalidateQueries({ queryKey: [key] });
       }
