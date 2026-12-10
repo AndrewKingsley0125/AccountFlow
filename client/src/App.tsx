@@ -26,6 +26,7 @@ import RegisterPage from './pages/auth/RegisterPage';
 import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 
 import AdminDashboard from './pages/admin/DashboardPage';
+import CreatorDashboard from './pages/admin/CreatorDashboard';
 import OrdersPage from './pages/admin/OrdersPage';
 import CustomersPage from './pages/admin/CustomersPage';
 import BankAccountsPage from './pages/admin/BankAccountsPage';
@@ -41,7 +42,7 @@ import MyOrdersPage from './pages/customer/MyOrdersPage';
 import MyAccountPage from './pages/customer/MyAccountPage';
 import PaymentHistoryPage from './pages/customer/PaymentHistoryPage';
 
-const homeFor = (u: User) => u.roles.includes('ADMIN') ? '/admin' : u.roles.includes('CREATOR') ? '/admin/orders' : customerPortalEnabled ? '/portal' : '/login';
+const homeFor = (u: User) => u.roles.some((r) => r === 'ADMIN' || r === 'CREATOR') ? '/admin' : customerPortalEnabled ? '/portal' : '/login';
 
 function FullScreenLoader() {
   return (
@@ -109,11 +110,11 @@ export default function App() {
         path="/admin"
         element={
           <RequireAuth roles={['ADMIN', 'CREATOR']}>
-            <AppShell nav={isAdmin ? adminNav : adminNav.filter((item) => ['/admin/orders', '/admin/settings'].includes(item.to))} userPlacement="top" accountPath="/admin/settings" />
+            <AppShell nav={isAdmin ? adminNav : adminNav.filter((item) => ['/admin', '/admin/orders', '/admin/settings'].includes(item.to))} userPlacement="top" accountPath="/admin/settings" />
           </RequireAuth>
         }
       >
-        <Route index element={<RequireAuth roles={['ADMIN']}><AdminDashboard /></RequireAuth>} />
+        <Route index element={isAdmin ? <AdminDashboard /> : <CreatorDashboard />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="customers" element={<RequireAuth roles={['ADMIN']}><CustomersPage /></RequireAuth>} />
         <Route path="bank-accounts" element={<RequireAuth roles={['ADMIN']}><BankAccountsPage /></RequireAuth>} />

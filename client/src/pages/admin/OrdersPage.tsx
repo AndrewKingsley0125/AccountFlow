@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { CalendarDays, ChevronDown, Filter, LayoutGrid, List, Plus, RotateCcw } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { qk, useStaff } from '@/lib/queries';
+import { qk, useAssignees } from '@/lib/queries';
 import { STATUS_META, canMove, type ColumnId } from '@/lib/status';
 import { Button, ErrorState, PageHeader, SearchInput } from '@/components/ui';
 import { KanbanBoard } from '@/components/orders/KanbanBoard';
@@ -82,7 +82,7 @@ export default function OrdersPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const [params, setParams] = useSearchParams();
-  const { data: staff = [] } = useStaff();
+  const { data: staff = [] } = useAssignees();
 
   // The details panel docks as a sidebar on wide screens, and falls back to an overlay below.
   const dockable = useMediaQuery('(min-width: 1280px)');
@@ -152,6 +152,7 @@ export default function OrdersPage() {
     void qc.invalidateQueries({ queryKey: ['admin-orders'] });
     void qc.invalidateQueries({ queryKey: ['admin-order'] });
     void qc.invalidateQueries({ queryKey: qk.stats });
+    void qc.invalidateQueries({ queryKey: qk.creatorDashboard });
   }, [qc]);
 
   const quickMove = useCallback(

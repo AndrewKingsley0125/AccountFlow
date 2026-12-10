@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { api, errorMessage } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { useOrderDetail, useStaff } from '@/lib/queries';
+import { useAssignees, useOrderDetail } from '@/lib/queries';
 import { COLUMNS, STATUS_META, TRANSITIONS, columnOf, type ColumnId } from '@/lib/status';
 import { formatDate, formatDateTime, formatPhone, timeAgo } from '@/lib/format';
 import { Avatar, Badge, Button, CopyButton, Field, IconButton, InfoItem, Modal, SectionTitle, Skeleton, StatusBadge, Tabs } from '@/components/ui';
@@ -234,7 +234,7 @@ function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) 
 }
 
 function ActivityTab({ order }: { order: OrderDetail }) {
-  const { data: staff = [] } = useStaff();
+  const { data: staff = [] } = useAssignees();
   const staffName = (id: number) => staff.find((s) => s.id === id)?.fullName;
   if (!order.activity.length) return <p className="text-[13px] text-slate-500">No activity yet.</p>;
   return (
@@ -291,7 +291,7 @@ function CredentialReveal({ order, field }: { order: OrderDetail; field: 'passwo
 
 // ── Overview ────────────────────────────────────────────────────
 function OverviewTab({ order, assignment, setAssignment }: { order: OrderDetail; assignment: { reviewerId: number | null }; setAssignment: (a: { reviewerId: number | null }) => void }) {
-  const { data: staff = [] } = useStaff();
+  const { data: staff = [] } = useAssignees();
   const { hasRole } = useAuth();
   return (
     <div className="space-y-5">

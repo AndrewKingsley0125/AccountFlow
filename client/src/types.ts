@@ -25,6 +25,8 @@ export interface User {
   roles: Role[];
 }
 
+export type StaffAssignee = Pick<User, 'id' | 'fullName' | 'isActive'>;
+
 export interface OrderCard {
   id: number;
   orderNumber: string;

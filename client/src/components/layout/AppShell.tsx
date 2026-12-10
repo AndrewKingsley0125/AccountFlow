@@ -40,11 +40,12 @@ const readSeen = () => {
 };
 
 function useNotices(): Notice[] {
-  const { isStaff } = useAuth();
+  const { isStaff, hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
   const staff = useQuery({
     queryKey: qk.stats,
     queryFn: () => unwrap(api.get('/admin/stats')),
-    enabled: isStaff,
+    enabled: isAdmin,
     refetchInterval: 60_000,
   });
   const customer = useQuery({
@@ -55,6 +56,7 @@ function useNotices(): Notice[] {
   });
 
   if (isStaff) {
+    if (!isAdmin) return [];
     const d = staff.data as { attention?: any[]; recentActivity?: any[] } | undefined;
     if (!d) return [];
     const attention: Notice[] = (d.attention ?? []).map((o) => ({

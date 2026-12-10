@@ -235,13 +235,24 @@ managementRouter.delete('/customers/:id', adminOnly, async (req, res) => {
   res.sendStatus(204);
 });
 
-managementRouter.get('/staff', async (_req, res) => {
+const staffWhere = { roles: { some: { role: { name: { in: ['ADMIN', 'CREATOR'] } } } } } satisfies Prisma.UserWhereInput;
+
+managementRouter.get('/staff', adminOnly, async (_req, res) => {
   const users = await prisma.user.findMany({
-    where: { roles: { some: { role: { name: { in: ['ADMIN', 'CREATOR'] } } } } },
+    where: staffWhere,
     orderBy: { fullName: 'asc' },
     select: userPublicSelect,
   });
   res.json({ staff: users.map(toPublicUser) });
+});
+
+managementRouter.get('/staff/assignees', async (_req, res) => {
+  const assignees = await prisma.user.findMany({
+    where: staffWhere,
+    orderBy: { fullName: 'asc' },
+    select: { id: true, fullName: true, isActive: true },
+  });
+  res.json({ assignees });
 });
 
 managementRouter.post('/staff', adminOnly, async (req, res) => {

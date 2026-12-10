@@ -5,7 +5,7 @@ import { Avatar, Button, EmptyState, Pagination, StatusBadge, Table, Td, Th } fr
 import { formatDate, formatPhone } from '@/lib/format';
 import { useAuth } from '@/lib/auth';
 import { DOC_META, STATUS_META, TRANSITIONS } from '@/lib/status';
-import type { OrderCard, OrderStatus, User } from '@/types';
+import type { OrderCard, OrderStatus, StaffAssignee } from '@/types';
 
 type SortKey = 'orderNumber' | 'fullName' | 'status' | 'createdAt';
 
@@ -17,7 +17,7 @@ export function OrdersTable({
   onBulkAssign,
 }: {
   orders: OrderCard[];
-  staff: User[];
+  staff: StaffAssignee[];
   onOpen: (id: number) => void;
   onBulkStatus: (ids: number[], status: OrderStatus) => Promise<void>;
   onBulkAssign: (ids: number[], reviewerId: number) => Promise<void>;

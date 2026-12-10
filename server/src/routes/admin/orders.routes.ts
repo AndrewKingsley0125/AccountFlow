@@ -39,6 +39,28 @@ function creatorOrderVisibility(userId: number): Prisma.OrderWhereInput {
   };
 }
 
+adminOrdersRouter.get('/creator-dashboard', requireRole('CREATOR'), async (req, res) => {
+  const visible = creatorOrderVisibility(req.user!.id);
+  const inProgressWhere = { AND: visible, status: 'IN_PROGRESS' } satisfies Prisma.OrderWhereInput;
+  const completedWhere = { AND: visible, status: 'COMPLETED' } satisfies Prisma.OrderWhereInput;
+  const recent = {
+    orderBy: [{ statusChangedAt: 'desc' }, { id: 'desc' }],
+    take: 6,
+    select: { id: true, orderNumber: true, fullName: true, statusChangedAt: true },
+  } satisfies Prisma.OrderFindManyArgs;
+  const [inProgressTotal, inProgress, completedTotal, completed] = await prisma.$transaction([
+    prisma.order.count({ where: inProgressWhere }),
+    prisma.order.findMany({ ...recent, where: inProgressWhere }),
+    prisma.order.count({ where: completedWhere }),
+    prisma.order.findMany({ ...recent, where: completedWhere }),
+  ]);
+
+  res.json({
+    inProgress: { total: inProgressTotal, orders: inProgress },
+    completed: { total: completedTotal, orders: completed },
+  });
+});
+
 const listQuery = z.object({
   search: z.string().trim().max(100).optional(),
   status: orderStatusEnum.optional(),

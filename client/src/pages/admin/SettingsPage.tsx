@@ -10,8 +10,19 @@ import { Avatar, Badge, Button, Field, Modal, PageHeader, SectionTitle } from '@
 import { AccountSettings } from '@/components/AccountSettings';
 
 export default function SettingsPage() {
-  const { user, hasRole } = useAuth();
+  const { hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
+  return (
+    <div>
+      <PageHeader title="Settings" subtitle={isAdmin ? 'Your account and team access' : 'Your account settings'} />
+      <AccountSettings />
+      {isAdmin && <TeamSettings />}
+    </div>
+  );
+}
+
+function TeamSettings() {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const { data: staff = [] } = useStaff();
   const [open, setOpen] = useState(false);
@@ -46,14 +57,11 @@ export default function SettingsPage() {
   }
 
   return (
-    <div>
-      <PageHeader title="Settings" subtitle="Your account and team access" />
-      <AccountSettings />
-
+    <>
       <div className="card mt-6 p-6">
         <SectionTitle
           icon={<ShieldCheck className="h-4 w-4" />}
-          action={isAdmin && <Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setOpen(true)}>Add team member</Button>}
+          action={<Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setOpen(true)}>Add team member</Button>}
         >
           Team & roles
         </SectionTitle>
@@ -68,9 +76,9 @@ export default function SettingsPage() {
                 <p className="font-medium text-slate-800">{s.fullName} {s.id === user?.id && <span className="text-[12px] font-normal text-slate-500">(you)</span>}</p>
                 <p className="text-[12px] text-slate-500">{s.email} · last active {s.lastLoginAt ? timeAgo(s.lastLoginAt) : 'never'}</p>
               </div>
-              <Badge tone={s.roles.includes('ADMIN') ? 'blue' : 'violet'}>{s.roles.includes('ADMIN') ? 'Administrator' : 'Reviewer'}</Badge>
+              <Badge tone={s.roles.includes('ADMIN') ? 'blue' : 'violet'}>{s.roles.includes('ADMIN') ? 'Administrator' : 'Creator'}</Badge>
               {!s.isActive && <Badge tone="red">Disabled</Badge>}
-              {isAdmin && s.id !== user?.id && (
+              {s.id !== user?.id && (
                 <Button size="sm" variant="ghost" onClick={() => toggle(s.id, !s.isActive)}>{s.isActive ? 'Disable' : 'Enable'}</Button>
               )}
             </li>
@@ -107,6 +115,6 @@ export default function SettingsPage() {
           </Field>
         </div>
       </Modal>
-    </div>
+    </>
   );
 }
