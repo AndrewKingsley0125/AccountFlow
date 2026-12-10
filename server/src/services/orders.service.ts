@@ -75,7 +75,7 @@ export async function createOrder(input: CreateOrderInput, actor: Actor) {
           tx,
         );
         return order;
-      });
+      }, { maxWait: 10_000, timeout: 45_000 });
     } catch (err) {
       const isNumberClash =
         err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002' && String(err.meta?.target).includes('orderNumber');

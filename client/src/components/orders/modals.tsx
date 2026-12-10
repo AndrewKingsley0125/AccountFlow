@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import clsx from 'clsx';
 import { toast } from 'sonner';
 import { api, errorMessage, fieldErrors } from '@/lib/api';
@@ -195,6 +196,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
   const [ssn, setSsn] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -212,6 +214,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
   }, [open]);
 
   async function submit() {
+    if (busy) return;
     const fields: Record<string, string> = {};
     if (fullName.trim().length < 2) fields.fullName = 'Enter the account name';
     if (!ownerId) fields.customerId = 'Select a customer as the owner';
@@ -223,6 +226,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
     setErrors(fields);
     if (Object.keys(fields).length || !ownerId || !front || !back) return;
     setBusy(true);
+    setUploadProgress(null);
     try {
       const form = new FormData();
       form.set('fullName', fullName.trim());
@@ -235,22 +239,33 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
       form.set('dlFront', front);
       form.set('dlBack', back);
       form.set('ssn', ssn.trim());
-      const { data } = await api.post<{ order: { orderNumber: string } }>('/admin/orders', form);
+      const { data } = await api.post<{ order: { orderNumber: string } }>('/admin/orders', form, {
+        // Both full-size images travel in one request and can take longer on slow connections.
+        timeout: 240_000,
+        onUploadProgress: ({ progress }) => {
+          if (progress !== undefined) setUploadProgress(Math.floor(progress * 100));
+        },
+      });
       toast.success('Order ' + data.order.orderNumber + ' created');
       onDone();
       onClose();
     } catch (err) {
       setErrors(fieldErrors(err));
-      toast.error(errorMessage(err));
+      if (isAxiosError(err) && (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT')) {
+        onDone();
+        toast.error('The upload timed out before AccountFlow could confirm the order.');
+      } else {
+        toast.error(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Modal open={open} onClose={onClose} size="lg" title="Create order" footer={
+    <Modal open={open} onClose={() => { if (!busy) onClose(); }} size="lg" title="Create order" footer={
       <>
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button variant="secondary" disabled={busy} onClick={onClose}>Cancel</Button>
         <Button loading={busy} disabled={!front || !back} onClick={submit}>Create order</Button>
       </>
     }>
@@ -285,6 +300,11 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
           <FileDrop label="Driver’s license front" file={front} onFile={setFront} compact />
           <FileDrop label="Driver’s license back" file={back} onFile={setBack} compact />
         </div>
+        {busy && (
+          <p role="status" className="text-sm text-slate-600">
+            {uploadProgress === 100 ? 'Saving order…' : `Uploading license images…${uploadProgress === null ? '' : ` ${uploadProgress}%`}`}
+          </p>
+        )}
       </div>
     </Modal>
   );
