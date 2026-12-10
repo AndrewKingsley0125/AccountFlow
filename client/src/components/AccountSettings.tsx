@@ -5,6 +5,7 @@ import { KeyRound, Mail, UserRound } from 'lucide-react';
 import { api, errorMessage, fieldErrors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { qk } from '@/lib/queries';
+import { isPhoneValid, PhoneInput, phoneFromE164, phoneToE164, type PhoneValue } from '@/components/PhoneInput';
 import { Button, Field, SectionTitle } from '@/components/ui';
 import type { User } from '@/types';
 
@@ -29,18 +30,28 @@ export function AccountSettings() {
   const { user, setUser, hasRole } = useAuth();
   const isAdmin = hasRole('ADMIN');
   const qc = useQueryClient();
-  const [profile, setProfile] = useState({ fullName: user?.fullName ?? '', phone: user?.phone ?? '' });
+  const [fullName, setFullName] = useState(user?.fullName ?? '');
+  const [editedPhone, setEditedPhone] = useState<PhoneValue>();
   const [email, setEmail] = useState({ newEmail: '', currentPassword: '' });
   const [pw, setPw] = useState({ currentPassword: '', newPassword: '', confirm: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<'profile' | 'email' | 'pw' | null>(null);
 
   async function saveProfile() {
+    const hasNumber = !!editedPhone?.national.trim();
+    if (editedPhone && hasNumber && !isPhoneValid(editedPhone)) {
+      setErrors({ phone: 'Enter a valid phone number for the selected country' });
+      return;
+    }
     setBusy('profile');
     setErrors({});
     try {
-      const { data } = await api.patch<{ user: User }>('/auth/me', { fullName: profile.fullName.trim(), phone: profile.phone.trim() || null });
+      const { data } = await api.patch<{ user: User }>('/auth/me', {
+        fullName: fullName.trim(),
+        phone: editedPhone ? (hasNumber ? phoneToE164(editedPhone) : null) : undefined,
+      });
       setUser(data.user);
+      setEditedPhone((draft) => (draft === editedPhone ? undefined : draft));
       toast.success('Profile updated');
     } catch (err) {
       setErrors(fieldErrors(err));
@@ -91,13 +102,13 @@ export function AccountSettings() {
         <SectionTitle icon={<UserRound className="h-4 w-4" />}>Personal details</SectionTitle>
         <div className="flex flex-1 flex-col gap-4">
           <Field label="Full name" error={errors.fullName}>
-            <input className="input" value={profile.fullName} onChange={(e) => setProfile({ ...profile, fullName: e.target.value })} />
+            <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} />
           </Field>
           <Field label="Sign-in email" hint={isAdmin ? undefined : 'Contact support to change your sign-in email'}>
             <input className="input" value={user?.email ?? ''} disabled />
           </Field>
           <Field label="Phone" error={errors.phone}>
-            <input className="input" value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} placeholder="+1 (310) 555-2291" />
+            <PhoneInput value={editedPhone ?? phoneFromE164(user?.phone)} onChange={setEditedPhone} error={!!errors.phone} />
           </Field>
           <div className="mt-auto flex justify-end">
             <Button loading={busy === 'profile'} disabled={busy !== null} onClick={saveProfile}>Save changes</Button>
