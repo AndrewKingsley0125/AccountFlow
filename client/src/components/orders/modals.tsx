@@ -282,17 +282,17 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
           <Field label="Email" required error={errors.bankEmail}>
             <input className="input" type="email" value={bankEmail} onChange={(e) => setBankEmail(e.target.value)} autoComplete="off" maxLength={191} />
           </Field>
-          <Field label="Password" required error={errors.password}>
-            <RevealableInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" spellCheck={false} maxLength={200} />
-          </Field>
           <Field label="Phone" required error={errors.recoveryPhone}>
             <PhoneInput value={phone} onChange={setPhone} error={!!errors.recoveryPhone} />
           </Field>
-          <Field label="2FA Key" hint="Optional" error={errors.twoFactor}>
-            <input aria-label="2FA Key" className="input" type="text" value={twoFactor} onChange={(e) => setTwoFactor(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={200} />
+          <Field label="Password" required error={errors.password}>
+            <RevealableInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" spellCheck={false} maxLength={200} />
           </Field>
           <Field label="SSN" hint="Optional" error={errors.ssn}>
             <RevealableInput label="SSN" inputMode="numeric" autoComplete="off" spellCheck={false} value={ssn} onChange={(e) => setSsn(e.target.value)} maxLength={11} />
+          </Field>
+          <Field label="2FA Key" className="sm:col-span-2" hint="Optional" error={errors.twoFactor}>
+            <input aria-label="2FA Key" className="input" type="text" value={twoFactor} onChange={(e) => setTwoFactor(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={200} />
           </Field>
           <Field label="Address" className="sm:col-span-2" required error={errors.address}>
             <AddressAutocomplete kind="order" value={address} onChange={setAddress} error={!!errors.address} placeholder="Search by street, city, or ZIP code" />
