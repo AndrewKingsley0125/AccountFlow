@@ -8,6 +8,7 @@ import { STATUS_META, TRANSITIONS } from '@/lib/status';
 import { isEmail } from '@/lib/format';
 import { Button, Field, Modal } from '@/components/ui';
 import { CustomerPicker } from '@/components/CustomerPicker';
+import { RevealableInput } from '@/components/RevealableInput';
 import { AddressAutocomplete } from '@/components/AddressAutocomplete';
 import { FileDrop } from '@/components/FileDrop';
 import { emptyPhone, isPhoneValid, PhoneInput, phoneToE164 } from '@/components/PhoneInput';
@@ -215,6 +216,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
 
   async function submit() {
     if (busy) return;
+    const ssnValue = ssn.trim();
     const fields: Record<string, string> = {};
     if (fullName.trim().length < 2) fields.fullName = 'Enter the account name';
     if (!ownerId) fields.customerId = 'Select a customer as the owner';
@@ -222,7 +224,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
     if (!isEmail(bankEmail.trim())) fields.bankEmail = 'Enter a valid email';
     if (!password.trim()) fields.password = 'Enter a password';
     if (!isPhoneValid(phone)) fields.recoveryPhone = 'Enter a valid phone number';
-    if (!/^(?:\d{9}|\d{3}-\d{2}-\d{4})$/.test(ssn.trim())) fields.ssn = 'Enter a 9-digit SSN';
+    if (ssnValue && !/^(?:\d{9}|\d{3}-\d{2}-\d{4})$/.test(ssnValue)) fields.ssn = 'Enter a 9-digit SSN';
     setErrors(fields);
     if (Object.keys(fields).length || !ownerId || !front || !back) return;
     setBusy(true);
@@ -238,7 +240,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
       if (twoFactor.trim()) form.set('twoFactor', twoFactor.trim());
       form.set('dlFront', front);
       form.set('dlBack', back);
-      form.set('ssn', ssn.trim());
+      if (ssnValue) form.set('ssn', ssnValue);
       const { data } = await api.post<{ order: { orderNumber: string } }>('/admin/orders', form, {
         // Both full-size images travel in one request and can take longer on slow connections.
         timeout: 240_000,
@@ -281,16 +283,16 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
             <input className="input" type="email" value={bankEmail} onChange={(e) => setBankEmail(e.target.value)} autoComplete="off" maxLength={191} />
           </Field>
           <Field label="Password" required error={errors.password}>
-            <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" maxLength={200} />
+            <RevealableInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" spellCheck={false} maxLength={200} />
           </Field>
           <Field label="Phone" required error={errors.recoveryPhone}>
             <PhoneInput value={phone} onChange={setPhone} error={!!errors.recoveryPhone} />
           </Field>
-          <Field label="2FA" hint="Optional" error={errors.twoFactor}>
-            <input className="input" type="password" value={twoFactor} onChange={(e) => setTwoFactor(e.target.value)} autoComplete="off" maxLength={200} />
+          <Field label="2FA Key" hint="Optional" error={errors.twoFactor}>
+            <input aria-label="2FA Key" className="input" type="text" value={twoFactor} onChange={(e) => setTwoFactor(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={200} />
           </Field>
-          <Field label="SSN" required error={errors.ssn}>
-            <input className="input" type="password" inputMode="numeric" autoComplete="off" value={ssn} onChange={(e) => setSsn(e.target.value)} maxLength={11} />
+          <Field label="SSN" hint="Optional" error={errors.ssn}>
+            <RevealableInput label="SSN" inputMode="numeric" autoComplete="off" spellCheck={false} value={ssn} onChange={(e) => setSsn(e.target.value)} maxLength={11} />
           </Field>
           <Field label="Address" className="sm:col-span-2" required error={errors.address}>
             <AddressAutocomplete kind="order" value={address} onChange={setAddress} error={!!errors.address} placeholder="Search by street, city, or ZIP code" />

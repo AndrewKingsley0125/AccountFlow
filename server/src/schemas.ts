@@ -99,9 +99,10 @@ export const adminCreateOrderSchema = z.object({
   password: z.string({ required_error: 'Password is required' }).max(200)
     .refine((value) => value.trim().length > 0, 'Password is required'),
   twoFactor: z.string().trim().max(200).optional(),
-  ssn: z.string({ required_error: 'SSN is required' }).trim()
-    .regex(/^(?:\d{9}|\d{3}-\d{2}-\d{4})$/, 'Enter a 9-digit SSN')
-    .transform((value) => value.replace(/-/g, '')),
+  ssn: z.string().trim()
+    .refine((value) => !value || /^(?:\d{9}|\d{3}-\d{2}-\d{4})$/.test(value), 'Enter a 9-digit SSN')
+    .transform((value) => value ? value.replace(/-/g, '') : undefined)
+    .optional(),
 }).strict();
 
 export const adminEditOrderSchema = adminCreateOrderSchema.pick({
