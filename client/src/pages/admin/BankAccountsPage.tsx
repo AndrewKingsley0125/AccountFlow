@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { FileText } from 'lucide-react';
+import { FileText, Trash2 } from 'lucide-react';
 import { BankAccountNumber } from '@/components/BankAccountNumber';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { useAuth } from '@/lib/auth';
 import { bankAccountsQuery } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, money } from '@/lib/format';
-import { Button, EmptyState, ErrorState, InfoItem, Modal, PageHeader, SearchInput, SectionTitle, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Button, EmptyState, ErrorState, IconButton, InfoItem, Modal, PageHeader, SearchInput, SectionTitle, Skeleton, Table, Td, Th } from '@/components/ui';
 import type { BankAccountRow as Row } from '@/types';
 
 function BankAccountDetails({ account, canReveal, onClose }: {
@@ -75,6 +76,7 @@ export default function BankAccountsPage() {
   const location = useLocation();
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState<Row | null>(null);
   const canReveal = hasRole('ADMIN');
   const { data = [], isLoading, isError, refetch } = useQuery({
     ...bankAccountsQuery(search, ownerId),
@@ -110,7 +112,7 @@ export default function BankAccountsPage() {
                 <Th>Next payment</Th>
                 <Th>Order</Th>
                 <Th>Verified</Th>
-                <Th>Action</Th>
+                <Th>Actions</Th>
               </tr>
             }
             empty={!isLoading && data.length === 0 ? (
@@ -149,9 +151,12 @@ export default function BankAccountsPage() {
                     <Td><Link className="font-medium text-brand-700 hover:underline" to={`/admin/orders?order=${a.order.id}`}>{a.order.orderNumber}</Link></Td>
                     <Td className="whitespace-nowrap text-slate-500">{formatDate(a.verifiedAt)}</Td>
                     <Td className="whitespace-nowrap">
-                      <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setSelected(a)}>
-                        View details
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setSelected(a)}>
+                          View details
+                        </Button>
+                        {canReveal && <IconButton label="Delete bank account" className="hover:text-rose-600" onClick={() => setDeleting(a)}><Trash2 className="h-4 w-4" /></IconButton>}
+                      </div>
                     </Td>
                   </tr>
                 ))}
@@ -159,6 +164,9 @@ export default function BankAccountsPage() {
         </div>
       )}
       {selected && <BankAccountDetails key={selected.id} account={selected} canReveal={canReveal} onClose={() => setSelected(null)} />}
+      {deleting && (
+        <DeleteRecordDialog target={{ resource: 'bank-accounts', id: deleting.id, label: `${deleting.bankName} · ${deleting.order.fullName} · ••••${deleting.accountLast4}` }} onClose={() => setDeleting(null)} />
+      )}
     </div>
   );
 }

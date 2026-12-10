@@ -10,6 +10,7 @@ import { bankAccountsQuery, qk } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, formatPhone, money } from '@/lib/format';
 import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHeader, SearchInput, Skeleton, StatusBadge, Table, Td, Th } from '@/components/ui';
 import { BankAccountNumber } from '@/components/BankAccountNumber';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { isPhoneValid, PhoneInput, phoneFromE164, phoneToE164, type PhoneValue } from '@/components/PhoneInput';
 import type { OrderStatus, User } from '@/types';
 
@@ -172,21 +173,6 @@ export default function CustomersPage() {
     }
   }
 
-  async function deleteCustomer() {
-    if (!deleting) return;
-    setBusy(true);
-    try {
-      await api.delete('/admin/customers/' + deleting.id);
-      toast.success('Customer deleted');
-      refreshCustomers();
-      setDeleting(null);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(false);
-    }
-  }
-
   async function toggle() {
     if (!toggling) return;
     setBusy(true);
@@ -236,7 +222,6 @@ export default function CustomersPage() {
                   </tr>
                 ))
               : data.map((c) => {
-                const hasLinkedRecords = Object.values(c.counts).some((count) => count > 0);
                 return (
                   <tr key={c.id} className={clsx('transition-colors hover:bg-slate-50 focus-within:bg-slate-50', !c.isActive && 'opacity-60')}>
                     <Td>
@@ -293,18 +278,9 @@ export default function CustomersPage() {
                           >
                             {c.isActive ? 'Disable' : 'Enable'}
                           </Button>
-                          <span title={hasLinkedRecords ? 'Disable this customer to preserve linked records' : undefined}>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              className="!text-rose-700 disabled:!text-slate-400 disabled:pointer-events-none"
-                              icon={<Trash2 className="h-3.5 w-3.5" />}
-                              disabled={hasLinkedRecords}
-                              onClick={() => setDeleting(c)}
-                            >
-                              Delete
-                            </Button>
-                          </span>
+                          <Button size="sm" variant="secondary" className="!text-rose-700" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDeleting(c)}>
+                            Delete
+                          </Button>
                         </div>
                       </Td>
                     )}
@@ -316,16 +292,7 @@ export default function CustomersPage() {
       )}
       {accountCustomer && <CustomerAccountsModal customer={accountCustomer} canReveal={isAdmin} onClose={() => setAccountCustomer(null)} />}
       {editing !== undefined && <CustomerForm key={editing?.id ?? 'new'} customer={editing} onClose={() => setEditing(undefined)} onSaved={refreshCustomers} />}
-      <ConfirmDialog
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        onConfirm={deleteCustomer}
-        loading={busy}
-        tone="danger"
-        title="Delete customer?"
-        confirmLabel="Delete"
-        message={'Permanently delete ' + (deleting?.fullName ?? 'this customer') + ' from the Customers list?'}
-      />
+      {deleting && <DeleteRecordDialog target={{ resource: 'customers', id: deleting.id, label: deleting.fullName }} onClose={() => setDeleting(null)} />}
       <ConfirmDialog
         open={!!toggling}
         onClose={() => setToggling(null)}

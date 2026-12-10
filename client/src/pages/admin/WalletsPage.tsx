@@ -5,7 +5,8 @@ import { BadgeCheck, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { NETWORK_LABEL, formatDate, maskAddress } from '@/lib/format';
-import { Badge, Button, ConfirmDialog, CopyButton, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, CopyButton, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { CustomerPicker } from '@/components/CustomerPicker';
 import type { Wallet, WalletNetwork } from '@/types';
 
@@ -174,7 +175,7 @@ export default function WalletsPage() {
                           ) : (
                             <Button size="sm" variant="secondary" onClick={() => setVerifying(w)}>Verify</Button>
                           )}
-                          <IconButton label="Remove wallet" className="hover:text-rose-600" onClick={() => setRemoving(w)}><Trash2 className="h-4 w-4" /></IconButton>
+                          <IconButton label="Delete wallet" className="hover:text-rose-600" onClick={() => setRemoving(w)}><Trash2 className="h-4 w-4" /></IconButton>
                         </div>
                       </Td>
                     )}
@@ -201,16 +202,7 @@ export default function WalletsPage() {
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </Modal>
-      <ConfirmDialog
-        open={!!removing}
-        onClose={() => setRemoving(null)}
-        loading={busy}
-        tone="danger"
-        title="Remove wallet?"
-        confirmLabel="Remove"
-        message={removing?._count.transactions ? 'This wallet has transactions and cannot be removed.' : `Remove ${removing?.label} (${removing ? maskAddress(removing.address) : ''})?`}
-        onConfirm={() => act(() => api.delete(`/admin/wallets/${removing!.id}`), 'Wallet removed', () => setRemoving(null))}
-      />
+      {removing && <DeleteRecordDialog target={{ resource: 'wallets', id: removing.id, label: `${removing.label} (${maskAddress(removing.address)})` }} onClose={() => setRemoving(null)} />}
     </div>
   );
 }

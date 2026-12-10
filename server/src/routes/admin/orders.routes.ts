@@ -18,6 +18,7 @@ import {
   statusChangeSchema,
 } from '../../schemas';
 import { changeStatus, createOrder, replaceDocuments, upsertBankAccount } from '../../services/orders.service';
+import { deleteBankAccounts } from '../../services/deletion.service';
 import {
   bankAccountSafeSelect,
   documentMetaSelect,
@@ -68,6 +69,16 @@ const listQuery = z.object({
   reviewerId: z.coerce.number().int().positive().optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+
+adminOrdersRouter.delete('/:id', requireRole('ADMIN'), async (req, res) => {
+  const id = idParam(req.params.id, 'Order');
+  await prisma.$transaction(async (tx) => {
+    const related = await deleteBankAccounts(tx, { orderId: id });
+    const order = await tx.order.delete({ where: { id }, select: { orderNumber: true } });
+    await audit({ ...actorOf(req), action: 'order.deleted', entityType: 'Order', entityId: id, metadata: { ...order, ...related } }, tx);
+  });
+  res.sendStatus(204);
 });
 
 adminOrdersRouter.get('/', async (req, res) => {

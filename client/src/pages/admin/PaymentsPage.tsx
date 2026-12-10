@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowDownLeft, ArrowUpRight, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { formatDateTime, formatDay, maskAddress, money } from '@/lib/format';
 import { TXN_TONE } from '@/lib/status';
-import { Badge, Button, EmptyState, ErrorState, Field, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import type { BankAccount, Paged, Transaction, TransactionStatus, TransactionType, Wallet } from '@/types';
 
 interface Summary {
@@ -135,6 +136,7 @@ export default function PaymentsPage() {
   const [filters, setFilters] = useState({ search: '', type: '', status: '' });
   const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
+  const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const params = { page, pageSize: 20, search: filters.search || undefined, type: filters.type || undefined, status: filters.status || undefined };
   const { data, isLoading, isError, refetch } = useQuery({
@@ -208,7 +210,7 @@ export default function PaymentsPage() {
                 <Th>Date</Th>
                 <Th className="text-right">Amount</Th>
                 <Th>Status</Th>
-                {isAdmin && <Th />}
+                {isAdmin && <Th>Actions</Th>}
               </tr>
             }
             empty={!isLoading && data?.items.length === 0 ? <EmptyState title="No transactions match" /> : undefined}
@@ -228,7 +230,9 @@ export default function PaymentsPage() {
                         {t.type.charAt(0) + t.type.slice(1).toLowerCase()}
                       </span>
                     </Td>
-                    <Td className="font-mono text-[12.5px] text-slate-500">{t.wallet ? maskAddress(t.wallet.address) : 'Bank account'}</Td>
+                    <Td className="font-mono text-[12.5px] text-slate-500">
+                      {t.type === 'TRANSFER' ? (t.wallet ? maskAddress(t.wallet.address) : 'Wallet unavailable') : 'Bank account'}
+                    </Td>
                     <Td className="whitespace-nowrap">
                       {t.scheduledFor ? formatDay(t.scheduledFor) : formatDateTime(t.createdAt)}
                       {t.authorizedBy && <p className="text-[11.5px] text-slate-400">Authorized by {t.authorizedBy.fullName}</p>}
@@ -243,6 +247,7 @@ export default function PaymentsPage() {
                               {a.label}
                             </Button>
                           ))}
+                          <IconButton label="Delete transaction" className="hover:text-rose-600" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 className="h-4 w-4" /></IconButton>
                         </div>
                       </Td>
                     )}
@@ -253,6 +258,13 @@ export default function PaymentsPage() {
         </div>
       )}
       <NewTransactionModal open={creating} onClose={() => setCreating(false)} onDone={() => void qc.invalidateQueries({ queryKey: ['transactions'] })} />
+      {deleting && (
+        <DeleteRecordDialog
+          target={{ resource: 'transactions', id: deleting.id, label: deleting.reference }}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => { if (page > 1 && data?.items.length === 1) setPage(page - 1); }}
+        />
+      )}
     </div>
   );
 }

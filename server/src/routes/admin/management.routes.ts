@@ -13,6 +13,7 @@ import { isValidWalletAddress, looksLikeSecret, nextPaymentDate, toDateOnly } fr
 import { requireRole } from '../../middleware/auth';
 import { customerInfoSchema, paginationSchema, scheduleSchema, staffSchema, transactionSchema, walletSchema, walletVerifySchema } from '../../schemas';
 import { upsertSchedule } from '../../services/orders.service';
+import { deleteBankAccounts, deleteWallets } from '../../services/deletion.service';
 import {
   bankAccountSafeSelect,
   toPublicUser,
@@ -226,11 +227,19 @@ managementRouter.delete('/customers/:id', adminOnly, async (req, res) => {
     const where = { id, ...customerOnly };
     const customer = await tx.user.findUnique({ where, select: { _count: { select: customerCounts } } });
     if (!customer) throw notFound('Customer');
-    if (Object.values(customer._count).some((count) => count > 0)) {
-      throw conflict('This customer has linked orders, bank accounts, or wallets. Disable the customer to keep those records.');
+    const includeLinked = req.query.includeLinked === 'true';
+    if (!includeLinked && Object.values(customer._count).some((count) => count > 0)) {
+      throw conflict('Confirm deletion of the customer and their linked records.');
+    }
+    let metadata;
+    if (includeLinked) {
+      const accounts = await deleteBankAccounts(tx, { OR: [{ ownerId: id }, { order: { customerId: id } }] });
+      const wallets = await deleteWallets(tx, { ownerId: id });
+      const orders = await tx.order.deleteMany({ where: { customerId: id } });
+      metadata = { ...accounts, ...wallets, orders: orders.count };
     }
     await tx.user.delete({ where });
-    await audit({ ...actorOf(req), action: 'customer.deleted', entityType: 'User', entityId: id }, tx);
+    await audit({ ...actorOf(req), action: 'customer.deleted', entityType: 'User', entityId: id, metadata }, tx);
   });
   res.sendStatus(204);
 });
@@ -311,6 +320,18 @@ managementRouter.get('/bank-accounts', adminOnly, async (req, res) => {
   res.json({ accounts: accounts.map(withNextPayment) });
 });
 
+managementRouter.delete('/bank-accounts/:id', adminOnly, async (req, res) => {
+  const id = idParam(req.params.id, 'Bank account');
+  await prisma.$transaction(async (tx) => {
+    const account = await tx.bankAccount.findUnique({ where: { id }, select: { orderId: true } });
+    if (!account) throw notFound('Bank account');
+    const related = await deleteBankAccounts(tx, { id });
+    if (!related.bankAccounts) throw notFound('Bank account');
+    await audit({ ...actorOf(req), action: 'bank_account.deleted', entityType: 'BankAccount', entityId: id, metadata: { ...account, transactionsDeleted: related.transactionsDeleted } }, tx);
+  });
+  res.sendStatus(204);
+});
+
 /** Reveal the full account number – admin only, always audited. */
 managementRouter.post('/bank-accounts/:id/reveal', adminOnly, async (req, res) => {
   const id = idParam(req.params.id, 'Bank account');
@@ -349,6 +370,15 @@ managementRouter.get('/payment-schedules', adminOnly, async (_req, res) => {
   res.json({
     schedules: schedules.map((s) => ({ ...s, nextPaymentDate: s.isActive ? nextPaymentDate(s.firstPaymentDate, s.frequency) : null })),
   });
+});
+
+managementRouter.delete('/payment-schedules/:id', adminOnly, async (req, res) => {
+  const id = idParam(req.params.id, 'Schedule');
+  await prisma.$transaction(async (tx) => {
+    const schedule = await tx.paymentSchedule.delete({ where: { id }, select: { bankAccountId: true } });
+    await audit({ ...actorOf(req), action: 'schedule.deleted', entityType: 'BankAccount', entityId: schedule.bankAccountId, metadata: { scheduleId: id } }, tx);
+  });
+  res.sendStatus(204);
 });
 
 /** Create the next scheduled payment as a PENDING transaction. */
@@ -464,10 +494,12 @@ managementRouter.patch('/wallets/:id/verify', adminOnly, async (req, res) => {
 
 managementRouter.delete('/wallets/:id', adminOnly, async (req, res) => {
   const id = idParam(req.params.id, 'Wallet');
-  if (await prisma.transaction.count({ where: { walletId: id } })) throw conflict('Wallet has transactions and cannot be removed');
-  await prisma.wallet.delete({ where: { id } });
-  await audit({ ...actorOf(req), action: 'wallet.deleted', entityType: 'Wallet', entityId: id });
-  res.status(204).end();
+  await prisma.$transaction(async (tx) => {
+    const related = await deleteWallets(tx, { id });
+    if (!related.wallets) throw notFound('Wallet');
+    await audit({ ...actorOf(req), action: 'wallet.deleted', entityType: 'Wallet', entityId: id, metadata: { transactionsUnlinked: related.transactionsUnlinked } }, tx);
+  });
+  res.sendStatus(204);
 });
 
 // ── Transactions ─────────────────────────────────────────────────
@@ -531,6 +563,18 @@ const TXN_ACTIONS = {
   fail: { from: ['PENDING', 'AUTHORIZED'], to: 'FAILED' },
   cancel: { from: ['PENDING', 'AUTHORIZED'], to: 'CANCELLED' },
 } as const;
+
+managementRouter.delete('/transactions/:id', adminOnly, async (req, res) => {
+  const id = idParam(req.params.id, 'Transaction');
+  await prisma.$transaction(async (tx) => {
+    const { bankAccountId, amount, ...details } = await tx.transaction.delete({
+      where: { id },
+      select: { bankAccountId: true, reference: true, type: true, status: true, amount: true, currency: true },
+    });
+    await audit({ ...actorOf(req), action: 'transaction.deleted', entityType: 'BankAccount', entityId: bankAccountId, metadata: { ...details, amount: amount.toString() } }, tx);
+  });
+  res.sendStatus(204);
+});
 
 managementRouter.post('/transactions/:id/:action', adminOnly, async (req, res) => {
   const id = idParam(req.params.id, 'Transaction');

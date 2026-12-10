@@ -20,6 +20,7 @@ import {
   MessageSquare,
   PanelRightClose,
   PanelRightOpen,
+  Trash2,
   UserRound,
   Users,
   X,
@@ -31,6 +32,7 @@ import { COLUMNS, STATUS_META, TRANSITIONS, columnOf, type ColumnId } from '@/li
 import { formatDate, formatDateTime, formatPhone, timeAgo } from '@/lib/format';
 import { Avatar, Badge, Button, CopyButton, Field, IconButton, InfoItem, Modal, SectionTitle, Skeleton, StatusBadge, Tabs } from '@/components/ui';
 import { DocumentThumb, DocumentViewer } from '@/components/DocumentImage';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import type { ActivityEntry, DocumentMeta, OrderDetail, OrderRef, OrderStatus } from '@/types';
 import { AccountSetupTab } from './AccountSetupTab';
 
@@ -463,6 +465,7 @@ export function OrderDrawer({
   const [tab, setTab] = useState<TabId>('overview');
   const [assignment, setAssignment] = useState<{ reviewerId: number | null }>({ reviewerId: null });
   const [noteOpen, setNoteOpen] = useState(false);
+  const [deleting, setDeleting] = useState<OrderRef | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -586,16 +589,19 @@ export function OrderDrawer({
   );
 
   const footer = order && (isAdmin || order.status !== 'COMPLETED') && (
-    <footer className="flex items-center justify-between gap-2 border-t border-slate-100 px-6 py-4">
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-6 py-4">
       <MoveToMenu order={order} onMove={onMove} />
       <div className="flex gap-2">
         <Button variant="secondary" icon={<MessageSquare className="h-4 w-4" />} onClick={() => setNoteOpen(true)}>
           Add Note
         </Button>
         {isAdmin && (
-          <Button loading={busy && !noteOpen} disabled={!dirty} onClick={saveAssignment} title={dirty ? 'Save assignment changes' : 'No changes to save'}>
-            Update
-          </Button>
+          <>
+            <Button loading={busy && !noteOpen} disabled={!dirty} onClick={saveAssignment} title={dirty ? 'Save assignment changes' : 'No changes to save'}>
+              Update
+            </Button>
+            <IconButton label="Delete order" className="hover:text-rose-600" disabled={busy} onClick={() => setDeleting(order)}><Trash2 className="h-4 w-4" /></IconButton>
+          </>
         )}
       </div>
     </footer>
@@ -631,6 +637,14 @@ export function OrderDrawer({
     >
       <textarea className="input min-h-[120px]" value={note} onChange={(e) => setNote(e.target.value)} maxLength={4000} placeholder="Write an internal note…" />
     </Modal>
+  );
+
+  const deleteDialog = deleting && (
+    <DeleteRecordDialog
+      target={{ resource: 'orders', id: deleting.id, label: deleting.orderNumber }}
+      onClose={() => setDeleting(null)}
+      onDeleted={onClose}
+    />
   );
 
   // ── Docked (desktop sidebar) ─────────────────────────────────────
@@ -683,6 +697,7 @@ export function OrderDrawer({
           placeholder
         )}
         {noteModal}
+        {deleteDialog}
       </aside>
     );
   }
@@ -719,6 +734,7 @@ export function OrderDrawer({
         {footer}
       </aside>
       {noteModal}
+      {deleteDialog}
     </div>,
     document.body,
   );

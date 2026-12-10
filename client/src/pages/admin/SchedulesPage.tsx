@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CalendarPlus, Pencil } from 'lucide-react';
+import { CalendarPlus, Pencil, Trash2 } from 'lucide-react';
 import { api, errorMessage, fieldErrors, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { FREQUENCY_LABEL, formatDay, money } from '@/lib/format';
 import { Badge, Button, EmptyState, ErrorState, IconButton, Modal, PageHeader, Skeleton, Table, Td, Th } from '@/components/ui';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { ScheduleFields, scheduleToPayload, validateSchedule, type ScheduleValues } from '@/components/orders/forms';
 import type { Schedule } from '@/types';
 
@@ -31,6 +32,7 @@ export default function SchedulesPage() {
     queryFn: () => unwrap(api.get<{ schedules: Row[] }>('/admin/payment-schedules')).then((d) => d.schedules),
   });
   const [editing, setEditing] = useState<Row | null>(null);
+  const [deleting, setDeleting] = useState<Row | null>(null);
   const [values, setValues] = useState<ScheduleValues>({ frequency: 'BIWEEKLY', firstPaymentDate: '', amount: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<number | 'save' | null>(null);
@@ -116,6 +118,7 @@ export default function SchedulesPage() {
                             Queue next
                           </Button>
                           <IconButton label="Edit schedule" onClick={() => edit(s)}><Pencil className="h-4 w-4" /></IconButton>
+                          <IconButton label="Delete payment schedule" className="hover:text-rose-600" disabled={busy === s.id} onClick={() => setDeleting(s)}><Trash2 className="h-4 w-4" /></IconButton>
                         </div>
                       </Td>
                     )}
@@ -139,6 +142,12 @@ export default function SchedulesPage() {
       >
         <ScheduleFields value={values} onChange={setValues} errors={errors} />
       </Modal>
+      {deleting && (
+        <DeleteRecordDialog
+          target={{ resource: 'payment-schedules', id: deleting.id, label: `${deleting.bankAccount.bankName} · ••••${deleting.bankAccount.accountLast4}` }}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </div>
   );
 }
