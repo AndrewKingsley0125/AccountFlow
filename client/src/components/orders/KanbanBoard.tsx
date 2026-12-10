@@ -13,30 +13,43 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsLeftRight, MoreHorizontal } from 'lucide-react';
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsLeftRight, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { COLUMNS, TONE, canMove, columnOf, type ColumnId } from '@/lib/status';
-import { Skeleton } from '@/components/ui';
+import { IconButton, Skeleton } from '@/components/ui';
 import type { OrderCard } from '@/types';
 import { OrderCardView } from './OrderCard';
 
-function DraggableCard({ order, selected, onOpen }: { order: OrderCard; selected: boolean; onOpen: (id: number) => void }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: order.id, data: { order }, disabled: order.status === 'COMPLETED' });
+type CardActions = { onEdit: (order: OrderCard) => void; onDelete: (order: OrderCard) => void };
+
+function DraggableCard({ order, selected, onOpen, actions }: { order: OrderCard; selected: boolean; onOpen: (id: number) => void; actions?: CardActions }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: order.id, data: { order }, disabled: order.status === 'COMPLETED' });
   return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      onClick={() => onOpen(order.id)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') onOpen(order.id);
-        listeners?.onKeyDown?.(e);
-      }}
-      role="button"
-      aria-label={`Order ${order.orderNumber}, ${order.fullName}`}
-      className={clsx('touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand-500', order.status === 'COMPLETED' ? 'cursor-pointer' : 'cursor-grab')}
-    >
-      <OrderCardView order={order} selected={selected} dragging={isDragging} />
+    <div ref={setNodeRef} className="relative">
+      <div
+        ref={setActivatorNodeRef}
+        {...listeners}
+        {...attributes}
+        onClick={() => onOpen(order.id)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            onOpen(order.id);
+            return;
+          }
+          listeners?.onKeyDown?.(e);
+        }}
+        role="button"
+        aria-label={`Order ${order.orderNumber}, ${order.fullName}`}
+        className={clsx('touch-manipulation rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand-500', order.status === 'COMPLETED' ? 'cursor-pointer' : 'cursor-grab')}
+      >
+        <OrderCardView order={order} selected={selected} dragging={isDragging} hasActions={!!actions} />
+      </div>
+      {actions && (
+        <div className="absolute right-2.5 top-2.5 flex gap-1">
+          <IconButton label={`Edit ${order.orderNumber}`} className="!h-7 !w-7" onClick={() => actions.onEdit(order)}><Pencil className="h-3.5 w-3.5" /></IconButton>
+          <IconButton label={`Delete ${order.orderNumber}`} className="!h-7 !w-7 hover:text-rose-600" onClick={() => actions.onDelete(order)}><Trash2 className="h-3.5 w-3.5" /></IconButton>
+        </div>
+      )}
     </div>
   );
 }
@@ -79,6 +92,7 @@ function Column({
   selectedId,
   onOpen,
   loading,
+  actions,
 }: {
   col: (typeof COLUMNS)[number];
   orders: OrderCard[];
@@ -86,6 +100,7 @@ function Column({
   selectedId: number | null;
   onOpen: (id: number) => void;
   loading?: boolean;
+  actions?: CardActions;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id });
   const [sort, setSort] = useState<'new' | 'old'>('new');
@@ -140,7 +155,7 @@ function Column({
             {valid ? 'Drop here' : 'No orders'}
           </div>
         ) : (
-          sorted.map((o) => <DraggableCard key={o.id} order={o} selected={selectedId === o.id} onOpen={onOpen} />)
+          sorted.map((o) => <DraggableCard key={o.id} order={o} selected={selectedId === o.id} onOpen={onOpen} actions={actions} />)
         )}
       </div>
     </section>
@@ -153,12 +168,14 @@ export function KanbanBoard({
   selectedId,
   onOpen,
   onMove,
+  actions,
 }: {
   orders: OrderCard[];
   loading?: boolean;
   selectedId: number | null;
   onOpen: (id: number) => void;
   onMove: (order: OrderCard, column: ColumnId) => void;
+  actions?: CardActions;
 }) {
   const { hasRole } = useAuth();
   const columns = hasRole('ADMIN') ? COLUMNS : COLUMNS.filter((column) => column.id === 'IN_PROGRESS' || column.id === 'COMPLETED');
@@ -187,7 +204,7 @@ export function KanbanBoard({
     <DndContext sensors={sensors} onDragStart={onStart} onDragEnd={onEnd} onDragCancel={() => setActive(null)}>
       <div className="scrollbar-thin -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-3 sm:-mx-0 sm:px-0">
         {columns.map((col) => (
-          <Column key={col.id} col={col} orders={grouped[col.id]} activeOrder={active} selectedId={selectedId} onOpen={onOpen} loading={loading} />
+          <Column key={col.id} col={col} orders={grouped[col.id]} activeOrder={active} selectedId={selectedId} onOpen={onOpen} loading={loading} actions={actions} />
         ))}
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }}>

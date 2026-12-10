@@ -20,7 +20,7 @@ function DocLine({ order }: { order: Order }) {
 
 const AGING_LABEL: Partial<Record<Order['status'], string>> = { NEW: 'waiting', IN_PROGRESS: 'in progress' };
 
-export const OrderCardView = memo(function OrderCardView({ order, selected, dragging, overlay }: { order: Order; selected?: boolean; dragging?: boolean; overlay?: boolean }) {
+export const OrderCardView = memo(function OrderCardView({ order, selected, dragging, overlay, hasActions }: { order: Order; selected?: boolean; dragging?: boolean; overlay?: boolean; hasActions?: boolean }) {
   const age = daysSince(order.statusChangedAt);
   const agingLabel = AGING_LABEL[order.status];
   const showAge = agingLabel && age >= 3;
@@ -35,20 +35,17 @@ export const OrderCardView = memo(function OrderCardView({ order, selected, drag
         overlay ? 'rotate-[2.5deg] cursor-grabbing shadow-lift' : 'shadow-card hover:shadow-md',
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-[14px] font-semibold text-slate-900">{order.orderNumber}</p>
-          <p className="truncate text-[14px] font-semibold text-slate-800" title={order.fullName}>
-            {order.fullName}
+      <div className={clsx(hasActions && 'pr-16')}>
+        <p className="text-[14px] font-semibold text-slate-900">{order.orderNumber}</p>
+        <p className="truncate text-[14px] font-semibold text-slate-800" title={order.fullName}>
+          {order.fullName}
+        </p>
+        {order.ownerName && (
+          <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-slate-500" title={`Owner (customer): ${order.ownerName}`}>
+            <UserRound className="h-3 w-3 shrink-0" />
+            <span className="truncate">Owner: {order.ownerName}</span>
           </p>
-          {order.ownerName && (
-            <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-slate-500" title={`Owner (customer): ${order.ownerName}`}>
-              <UserRound className="h-3 w-3 shrink-0" />
-              <span className="truncate">Owner: {order.ownerName}</span>
-            </p>
-          )}
-        </div>
-        <StatusBadge status={order.status} short />
+        )}
       </div>
 
       <div className="mt-2.5 space-y-1.5 text-slate-600">
@@ -79,6 +76,10 @@ export const OrderCardView = memo(function OrderCardView({ order, selected, drag
           <DocLine order={order} />
         )}
 
+      </div>
+
+      <div className="mt-2.5">
+        <StatusBadge status={order.status} short />
       </div>
 
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-[12px] text-slate-500">

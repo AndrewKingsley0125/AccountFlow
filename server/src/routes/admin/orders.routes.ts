@@ -10,6 +10,7 @@ import { isAdmin, requireRole } from '../../middleware/auth';
 import { licenseUpload, type LicenseFiles } from '../../middleware/upload';
 import {
   adminCreateOrderSchema,
+  adminEditOrderSchema,
   bankAccountUpdateSchema,
   documentReviewSchema,
   noteSchema,
@@ -241,6 +242,26 @@ adminOrdersRouter.patch('/:id/status', async (req, res) => {
   const order = await changeStatus(idParam(req.params.id, 'Order'), body, { ...actorOf(req), isAdmin: isAdmin(req) });
   const card = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: orderCardSelect });
   res.json({ order: toOrderCard(card) });
+});
+
+adminOrdersRouter.patch('/:id/details', requireRole('ADMIN'), async (req, res) => {
+  const id = idParam(req.params.id, 'Order');
+  const body = parse(adminEditOrderSchema, req.body);
+  const fields = Object.keys(body);
+  if (!fields.length) throw badRequest('Enter at least one change');
+
+  const updated = await prisma.$transaction(async (tx) => {
+    if (body.bankEmail !== undefined) {
+      await tx.order.updateMany({
+        where: { id, OR: [{ bankEmail: { not: body.bankEmail } }, { bankEmail: null }] },
+        data: { bankEmailVerifiedAt: null },
+      });
+    }
+    const order = await tx.order.update({ where: { id }, data: body, select: orderCardSelect });
+    await audit({ ...actorOf(req), action: 'order.details_updated', entityType: 'Order', entityId: id, metadata: { fields } }, tx);
+    return order;
+  });
+  res.json({ order: toOrderCard(updated) });
 });
 
 adminOrdersRouter.post('/:id/notes', async (req, res) => {

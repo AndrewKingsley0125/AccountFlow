@@ -208,6 +208,8 @@ function describe(a: ActivityEntry, order: OrderDetail, staffName: (id: number) 
       const note = order.notes.find((n) => String(n.id) === String(m.noteId));
       return { text: <>Added a note{note ? <>: <span className="text-slate-600">“{note.body}”</span></> : null}</>, tone: 'bg-violet-500' };
     }
+    case 'order.details_updated':
+      return { text: 'Updated order details', tone: 'bg-brand-500' };
     case 'order.reviewer_assigned':
       return { text: m.reviewerId ? `Assigned staff member ${staffName(Number(m.reviewerId)) ?? ''}` : 'Removed assignee', tone: 'bg-slate-400' };
     case 'document.verified':

@@ -104,6 +104,13 @@ export const adminCreateOrderSchema = z.object({
     .transform((value) => value.replace(/-/g, '')),
 }).strict();
 
+export const adminEditOrderSchema = adminCreateOrderSchema.pick({
+  fullName: true,
+  bankEmail: true,
+  recoveryPhone: true,
+  address: true,
+}).partial();
+
 export const orderStatusEnum = z.enum(['NEW', 'UNDER_REVIEW', 'IN_PROGRESS', 'COMPLETED', 'ON_HOLD', 'REJECTED']);
 
 export const bankAccountSchema = z.object({

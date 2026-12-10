@@ -9,6 +9,8 @@ import { useAuth } from '@/lib/auth';
 import { qk, useAssignees } from '@/lib/queries';
 import { STATUS_META, canMove, type ColumnId } from '@/lib/status';
 import { Button, ErrorState, PageHeader, SearchInput } from '@/components/ui';
+import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
+import { EditOrderModal } from '@/components/orders/EditOrderModal';
 import { KanbanBoard } from '@/components/orders/KanbanBoard';
 import { OrdersTable } from '@/components/orders/OrdersTable';
 import { OrderDrawer } from '@/components/orders/OrderDrawer';
@@ -147,6 +149,8 @@ export default function OrdersPage() {
   const [completing, setCompleting] = useState<OrderRef | null>(null);
   const [holding, setHolding] = useState<OrderRef | null>(null);
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<OrderRef | null>(null);
+  const [deleting, setDeleting] = useState<OrderRef | null>(null);
 
   const invalidate = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ['admin-orders'] });
@@ -319,7 +323,14 @@ export default function OrdersPage() {
           {isError ? (
             <ErrorState message="Could not load orders." onRetry={() => refetch()} />
           ) : view === 'board' ? (
-            <KanbanBoard orders={orders} loading={isLoading} selectedId={openId} onOpen={(id) => openOrder(id)} onMove={requestMove} />
+            <KanbanBoard
+              orders={orders}
+              loading={isLoading}
+              selectedId={openId}
+              onOpen={openOrder}
+              onMove={requestMove}
+              actions={isAdmin ? { onEdit: setEditing, onDelete: setDeleting } : undefined}
+            />
           ) : (
             <OrdersTable
               orders={orders}
@@ -370,6 +381,14 @@ export default function OrdersPage() {
       <CompleteOrderModal order={completing} onClose={() => setCompleting(null)} onDone={invalidate} />
       <HoldModal order={holding} onClose={() => setHolding(null)} onDone={invalidate} />
       <CreateOrderModal open={creating} onClose={() => setCreating(false)} onDone={invalidate} />
+      {editing && <EditOrderModal key={editing.id} order={editing} onClose={() => setEditing(null)} onDone={invalidate} />}
+      {deleting && (
+        <DeleteRecordDialog
+          target={{ resource: 'orders', id: deleting.id, label: deleting.orderNumber }}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => { if (openId === deleting.id) openOrder(null); }}
+        />
+      )}
     </div>
   );
 }
