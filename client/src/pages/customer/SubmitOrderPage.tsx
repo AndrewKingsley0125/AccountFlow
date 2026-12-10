@@ -14,7 +14,7 @@ import { PhoneInput, isPhoneValid, phoneDisplay, phoneToE164, type PhoneValue } 
 import type { CountryCode } from 'libphonenumber-js';
 import type { VerificationIssued } from '@/types';
 
-const STEPS = ['Applicant & Email', 'Documents', 'Review'];
+const STEPS = ['Beneficiary & Email', 'Documents', 'Review'];
 
 interface Draft {
   fullName: string;
@@ -94,7 +94,7 @@ export default function SubmitOrderPage() {
   function validate(s: number) {
     const e: Record<string, string> = {};
     if (s === 0) {
-      if (draft.fullName.trim().length < 2) e.fullName = 'Enter the name the bank account will be opened under';
+      if (draft.fullName.trim().length < 2) e.fullName = 'Enter the beneficiary name';
       if (!isPhoneValid(phoneValue)) e.phone = 'Enter a valid phone number for the selected country';
       if (!isEmail(draft.bankEmail)) e.bankEmail = 'Enter a valid email address';
       else if (!emailVerified) e.bankEmail = 'Verify this email address to continue';
@@ -183,8 +183,8 @@ export default function SubmitOrderPage() {
       <div className="card p-6 sm:p-8">
         {step === 0 && (
           <div className="space-y-5">
-            <h2 className="text-[17px] font-semibold text-slate-900">Applicant Information</h2>
-            <Field label="Account Name" required error={errors.fullName} hint="The name the bank account will be opened under (a person or business name) — not your AccountFlow login name">
+            <h2 className="text-[17px] font-semibold text-slate-900">Beneficiary Information</h2>
+            <Field label="Beneficiary name" required error={errors.fullName} hint="The person or business the bank account will be opened for">
               <input className={clsx('input h-10', errors.fullName && 'input-error')} value={draft.fullName} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} placeholder="e.g. Jane Doe or Northwind Trading LLC" />
             </Field>
             <Field label="Phone Number" required error={errors.phone} hint="Used as the recovery phone for this bank account">
@@ -300,7 +300,7 @@ export default function SubmitOrderPage() {
             <h2 className="text-[17px] font-semibold text-slate-900">Review &amp; Submit</h2>
             <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200">
               {[
-                ['Account name', draft.fullName, 0],
+                ['Beneficiary name', draft.fullName, 0],
                 ['Recovery phone', phoneDisplay(phoneValue), 0],
                 ['Bank registration email', <span className="inline-flex items-center gap-1.5">{token?.email}<BadgeCheck className="h-4 w-4 text-emerald-600" /></span>, 0],
                 ['Password', '•'.repeat(Math.min(password.length, 10)), 0],

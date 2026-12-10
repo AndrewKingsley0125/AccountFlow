@@ -120,7 +120,7 @@ function BankAccountSection({ order, isAdmin }: { order: OrderDetail; isAdmin: b
             <span className="font-mono">{acc.routingNumber}</span>
           </InfoItem>
           <InfoItem label="Beneficiary account currency">{acc.currency}</InfoItem>
-          <InfoItem label="Holder">{acc.accountHolderName}</InfoItem>
+          <InfoItem label="Bank beneficiary name">{acc.accountHolderName}</InfoItem>
           <InfoItem label="Bank address" className="col-span-2">
             {acc.bankAddress ?? <span className="font-normal text-amber-700">Not recorded – edit to add</span>}
           </InfoItem>

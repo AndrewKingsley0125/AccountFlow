@@ -33,7 +33,9 @@ export const phoneField = z
     return n;
   });
 
-export const nameField = trimmed(2, 120, 'Full name').regex(/^[\p{L}\p{M}' .-]+$/u, 'Name contains invalid characters');
+const personName = (label: string) => trimmed(2, 120, label).regex(/^[\p{L}\p{M}' .-]+$/u, 'Name contains invalid characters');
+export const nameField = personName('Full name');
+const beneficiaryNameField = personName('Beneficiary name');
 
 export const codeField = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code');
 
@@ -72,7 +74,7 @@ export const changePasswordSchema = z.object({
 });
 
 export const orderFieldsSchema = z.object({
-  fullName: nameField,
+  fullName: beneficiaryNameField,
   bankEmail: emailField,
   recoveryPhone: phoneField,
   additionalInfo: z.string().trim().max(2000, 'Additional information is too long (max 2000 characters)').optional(),
@@ -91,7 +93,7 @@ export const customerOrderSchema = orderFieldsSchema.extend({
 });
 
 export const adminCreateOrderSchema = z.object({
-  fullName: nameField,
+  fullName: beneficiaryNameField,
   customerId: z.coerce.number().int().positive('Select an owner'),
   address: trimmed(3, 255, 'Address'),
   bankEmail: emailField,
@@ -116,7 +118,7 @@ export const orderStatusEnum = z.enum(['NEW', 'UNDER_REVIEW', 'IN_PROGRESS', 'CO
 
 export const bankAccountSchema = z.object({
   bankName: trimmed(2, 120, 'Bank name'),
-  accountHolderName: trimmed(2, 120, 'Account holder name'),
+  accountHolderName: trimmed(2, 120, 'Bank beneficiary name'),
   accountType: z.enum(['CHECKING', 'SAVINGS']).default('CHECKING'),
   currency: z
     .string()

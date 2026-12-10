@@ -68,8 +68,8 @@ export function EditOrderModal({ order, onClose, onDone }: { order: OrderRef; on
         <ErrorState message="Could not load this order." onRetry={() => refetch()} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Account name" className="sm:col-span-2" required error={errors.fullName}>
-            <input aria-label="Account name" className="input" value={draft.fullName ?? data.fullName} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} maxLength={120} />
+          <Field label="Beneficiary name" className="sm:col-span-2" required error={errors.fullName}>
+            <input aria-label="Beneficiary name" className="input" value={draft.fullName ?? data.fullName} onChange={(e) => setDraft({ ...draft, fullName: e.target.value })} maxLength={120} />
           </Field>
           <Field label="Email" error={errors.bankEmail}>
             <input aria-label="Email" className="input" type="email" autoComplete="off" value={draft.bankEmail ?? data.bankEmail ?? ''} onChange={(e) => setDraft({ ...draft, bankEmail: e.target.value })} maxLength={191} />

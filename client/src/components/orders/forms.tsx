@@ -30,7 +30,7 @@ export const emptyBankAccount = (holder = ''): BankAccountValues => ({
 export function validateBankAccount(v: BankAccountValues, requireNumber = true) {
   const e: Record<string, string> = {};
   if (v.bankName.trim().length < 2) e.bankName = 'Enter the bank name';
-  if (v.accountHolderName.trim().length < 2) e.accountHolderName = 'Enter the account holder name';
+  if (v.accountHolderName.trim().length < 2) e.accountHolderName = 'Enter the bank beneficiary name';
   if (v.bankAddress.trim().length < 5) e.bankAddress = 'Enter the bank address';
   if (!/^[A-Z]{3}$/.test(v.currency)) e.currency = 'Choose the account currency';
   if (requireNumber || v.accountNumber) {
@@ -58,14 +58,14 @@ export function BankAccountFields({
       <Field label="Bank name" required error={errors.bankName}>
         <input className="input" value={value.bankName} onChange={set('bankName')} placeholder="Example Bank" />
       </Field>
-      <Field label="Account holder" required error={errors.accountHolderName}>
+      <Field label="Bank beneficiary name" required error={errors.accountHolderName}>
         <input className="input" value={value.accountHolderName} onChange={set('accountHolderName')} />
       </Field>
       <Field
         label="Account number"
         required={!accountNumberOptional}
         error={errors.accountNumber}
-        hint={accountNumberOptional ? 'Leave blank to keep the current number' : 'Stored encrypted; only the last 4 digits are displayed'}
+        hint={accountNumberOptional ? 'Leave blank to keep the current number' : 'Stored encrypted'}
       >
         <input className="input font-mono" inputMode="numeric" autoComplete="off" value={value.accountNumber} onChange={set('accountNumber')} placeholder="••••••••" />
       </Field>

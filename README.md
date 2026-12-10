@@ -119,7 +119,7 @@ This setup starts with an empty database. The local database and demo accounts a
 
 ### Order workflow
 
-1. An Admin creates a New order with an account name, an existing customer as owner, address, phone, email, password, SSN, and images of both sides of the driver’s license. 2FA is optional.
+1. An Admin creates a New order with a beneficiary name, an existing customer as owner, address, phone, email, password, SSN, and images of both sides of the driver’s license. 2FA is optional.
 2. An Admin moves the card to In Progress using the information saved on the order.
 3. A Creator opens the In Progress card, uses the supplied information to open the bank account outside AccountFlow, and enters the bank details to complete the order.
 

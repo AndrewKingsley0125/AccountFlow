@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { randomBytes } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { config } from '../../config';
@@ -355,7 +355,41 @@ function legacyScheduledPayment(today: Date): Prisma.TransactionWhereInput {
   return { type: 'PAYMENT', description: 'Scheduled payment', scheduledFor: today, status: { not: 'CANCELLED' } };
 }
 
+async function paymentAccountNumbers(
+  req: Request,
+  accounts: { id: number; accountNumberEnc?: string }[],
+  list: 'payment-schedules' | 'transactions',
+) {
+  const numbers = new Map<number, string | null>();
+  for (const { id, accountNumberEnc } of accounts) {
+    if (accountNumberEnc === undefined || numbers.has(id)) continue;
+    try {
+      numbers.set(id, decrypt(accountNumberEnc));
+    } catch {
+      numbers.set(id, null);
+    }
+  }
+  if (numbers.size) {
+    await audit({
+      ...actorOf(req),
+      action: 'bank_account.payment_details_viewed',
+      entityType: 'BankAccount',
+      metadata: { list, bankAccountIds: [...numbers.keys()] },
+    });
+  }
+  return numbers;
+}
+
+function withPaymentAccountNumber<T extends { id: number; accountNumberEnc?: string }>(
+  { accountNumberEnc: _, ...account }: T,
+  numbers: Map<number, string | null>,
+) {
+  return { ...account, ...(numbers.has(account.id) && { accountNumber: numbers.get(account.id) }) };
+}
+
 managementRouter.get('/payment-schedules', async (req, res) => {
+  const includeBankNumbers = req.query.includeBankNumbers === 'true';
+  if (includeBankNumbers) res.setHeader('Cache-Control', 'private, no-store');
   const today = paymentToday();
   const schedules = await prisma.paymentSchedule.findMany({
     orderBy: { firstPaymentDate: 'asc' },
@@ -366,6 +400,8 @@ managementRouter.get('/payment-schedules', async (req, res) => {
           bankName: true,
           accountHolderName: true,
           accountLast4: true,
+          routingNumber: includeBankNumbers,
+          accountNumberEnc: includeBankNumbers,
           owner: { select: { id: true, fullName: true, email: true } },
           order: { select: { id: true, orderNumber: true, status: true } },
           wallets: { orderBy: { id: 'asc' }, select: { id: true, network: true, address: true } },
@@ -375,7 +411,7 @@ managementRouter.get('/payment-schedules', async (req, res) => {
   });
   const dated = schedules.map((s) => ({ ...s, nextPaymentDate: s.isActive ? nextPaymentDate(s.firstPaymentDate, s.frequency, today) : null }));
   const due = dated.filter((s) => s.nextPaymentDate && +s.nextPaymentDate === +today);
-  const [reviews, withdrawals] = await Promise.all([
+  const [reviews, withdrawals, accountNumbers] = await Promise.all([
     reviewedVersions(req.user!.id, 'PAYMENT_SCHEDULE', due.map((s) => s.id)),
     due.length ? prisma.transaction.findMany({
       where: {
@@ -387,6 +423,7 @@ managementRouter.get('/payment-schedules', async (req, res) => {
       orderBy: { id: 'asc' },
       select: { bankAccountId: true, reference: true },
     }) : [],
+    paymentAccountNumbers(req, schedules.map((s) => s.bankAccount), 'payment-schedules'),
   ]);
   const requests = new Map(withdrawals.map((row) => [row.bankAccountId, row.reference]));
   res.json({
@@ -395,6 +432,7 @@ managementRouter.get('/payment-schedules', async (req, res) => {
       const withdrawalReference = dueToday ? requests.get(s.bankAccountId) ?? null : null;
       return {
         ...s,
+        bankAccount: withPaymentAccountNumber(s.bankAccount, accountNumbers),
         dueToday,
         unread: dueToday && (reviews.get(s.id)?.getTime() ?? -Infinity) < +today,
         reviewVersion: dueToday ? today : null,
@@ -565,6 +603,12 @@ const txnQuery = paginationSchema.extend({
 
 managementRouter.get('/transactions', async (req, res) => {
   const q = parse(txnQuery, req.query);
+  const includeBankNumbers = req.query.includeBankNumbers === 'true';
+  if (includeBankNumbers) res.setHeader('Cache-Control', 'private, no-store');
+  const selection = {
+    ...transactionSelect,
+    bankAccount: { select: { ...transactionSelect.bankAccount.select, routingNumber: includeBankNumbers, accountNumberEnc: includeBankNumbers } },
+  } satisfies Prisma.TransactionSelect;
   const where: Prisma.TransactionWhereInput = {
     ...(q.type ? { type: q.type } : {}),
     ...(q.status ? { status: { in: paymentStatusGroups[q.status] } } : {}),
@@ -574,11 +618,14 @@ managementRouter.get('/transactions', async (req, res) => {
       : {}),
   };
   const [items, total, sums] = await Promise.all([
-    prisma.transaction.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize, select: transactionSelect }),
+    prisma.transaction.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (q.page - 1) * q.pageSize, take: q.pageSize, select: selection }),
     prisma.transaction.count({ where }),
     prisma.transaction.groupBy({ by: ['status'], where, _sum: { amount: true }, _count: { _all: true } }),
   ]);
-  const reviews = await reviewedVersions(req.user!.id, 'PAYMENT', items.map((row) => row.id));
+  const [reviews, accountNumbers] = await Promise.all([
+    reviewedVersions(req.user!.id, 'PAYMENT', items.map((row) => row.id)),
+    paymentAccountNumbers(req, items.map((row) => row.bankAccount), 'transactions'),
+  ]);
   const summary = Object.keys(paymentStatusGroups).map((status) => {
     const matching = sums.filter((row) => paymentStatus(row.status) === status);
     return {
@@ -590,7 +637,12 @@ managementRouter.get('/transactions', async (req, res) => {
   res.json({
     items: items.map((row) => {
       const reviewVersion = paymentReviewVersion(row);
-      return { ...presentPayment(row), reviewVersion, unread: (reviews.get(row.id)?.getTime() ?? -Infinity) < +reviewVersion };
+      return {
+        ...presentPayment(row),
+        bankAccount: withPaymentAccountNumber(row.bankAccount, accountNumbers),
+        reviewVersion,
+        unread: (reviews.get(row.id)?.getTime() ?? -Infinity) < +reviewVersion,
+      };
     }),
     total, page: q.page, pageSize: q.pageSize, summary,
   });

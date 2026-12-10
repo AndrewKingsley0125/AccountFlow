@@ -313,10 +313,10 @@ function OverviewTab({ order }: { order: OrderDetail }) {
       </section>}
 
       <section className={owner ? 'border-t border-slate-100 pt-5' : undefined}>
-        <SectionTitle icon={<FileText className="h-4 w-4" />}>Account Application</SectionTitle>
-        <p className="mb-3 -mt-1 text-[12px] text-slate-500">Details for the bank account requested in this order.</p>
+        <SectionTitle icon={<FileText className="h-4 w-4" />}>Beneficiary Application</SectionTitle>
+        <p className="mb-3 -mt-1 text-[12px] text-slate-500">Details for the beneficiary of the requested bank account.</p>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-          <InfoItem label="Account Name">{order.fullName}</InfoItem>
+          <InfoItem label="Beneficiary name">{order.fullName}</InfoItem>
           <InfoItem label="Submitted">{formatDateTime(order.createdAt)}</InfoItem>
           <InfoItem label="Email">
             <span className="flex items-center gap-1">

@@ -218,7 +218,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
     if (busy) return;
     const ssnValue = ssn.trim();
     const fields: Record<string, string> = {};
-    if (fullName.trim().length < 2) fields.fullName = 'Enter the account name';
+    if (fullName.trim().length < 2) fields.fullName = 'Enter the beneficiary name';
     if (!ownerId) fields.customerId = 'Select a customer as the owner';
     if (address.trim().length < 3) fields.address = 'Enter the address';
     if (!isEmail(bankEmail.trim())) fields.bankEmail = 'Enter a valid email';
@@ -273,7 +273,7 @@ export function CreateOrderModal({ open, onClose, onDone }: { open: boolean; onC
     }>
       <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Account name" required error={errors.fullName}>
+          <Field label="Beneficiary name" required error={errors.fullName}>
             <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} maxLength={120} />
           </Field>
           <Field label="Owner" required error={errors.customerId}>

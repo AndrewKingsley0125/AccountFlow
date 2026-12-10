@@ -23,9 +23,9 @@ function BankAccountDetails({ account, canReveal, onClose }: {
     }>
       <div className="space-y-5">
         <section>
-          <SectionTitle>Account Info</SectionTitle>
+          <SectionTitle>Beneficiary Info</SectionTitle>
           <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-            <InfoItem label="Account name">{order.fullName}</InfoItem>
+            <InfoItem label="Beneficiary name">{order.fullName}</InfoItem>
           </dl>
         </section>
         <section className="border-t border-slate-200 pt-5">
@@ -43,7 +43,7 @@ function BankAccountDetails({ account, canReveal, onClose }: {
             <InfoItem label="Bank">{account.bankName}</InfoItem>
             <InfoItem label="Routing number"><span className="font-mono">{account.routingNumber}</span></InfoItem>
             <InfoItem label="Bank address" className="sm:col-span-2">{account.bankAddress || '—'}</InfoItem>
-            <InfoItem label="Account holder">{account.accountHolderName}</InfoItem>
+            <InfoItem label="Bank beneficiary name">{account.accountHolderName}</InfoItem>
             <InfoItem label="Account number"><BankAccountNumber account={account} canReveal={canReveal} /></InfoItem>
             <InfoItem label="Account type">{account.accountType === 'CHECKING' ? 'Checking' : 'Savings'}</InfoItem>
             <InfoItem label="Currency">{account.currency}</InfoItem>
@@ -105,7 +105,7 @@ export default function BankAccountsPage() {
           <Table
             head={
               <tr>
-                <Th>Account name</Th>
+                <Th>Beneficiary name</Th>
                 <Th>Owner</Th>
                 <Th>Bank</Th>
                 <Th>Account</Th>

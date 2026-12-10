@@ -98,7 +98,7 @@ function CustomerAccountsModal({ customer, canReveal, onClose }: { customer: Cus
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <Table head={
             <tr>
-              <Th>Account name</Th>
+              <Th>Beneficiary name</Th>
               <Th>Bank</Th>
               <Th>Account number</Th>
               <Th>Routing number</Th>
@@ -111,7 +111,7 @@ function CustomerAccountsModal({ customer, canReveal, onClose }: { customer: Cus
                 <Td className="!align-top [overflow-wrap:anywhere]">
                   <p className="font-medium text-slate-800">{account.order.fullName}</p>
                   {account.accountHolderName !== account.order.fullName && (
-                    <p className="text-xs text-slate-500">Holder: {account.accountHolderName}</p>
+                    <p className="text-xs text-slate-500">Bank beneficiary: {account.accountHolderName}</p>
                   )}
                   <p className="text-xs text-slate-500">{account.order.orderNumber}</p>
                 </Td>

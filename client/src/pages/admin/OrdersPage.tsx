@@ -203,7 +203,7 @@ export default function OrdersPage() {
     <div>
       <PageHeader
         title="Orders"
-        subtitle="Manage bank account applications and processing"
+        subtitle="Manage beneficiary applications and order processing"
         actions={
           isAdmin && (
             <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>

@@ -101,6 +101,11 @@ export interface BankAccountRow extends BankAccount {
   _count: { wallets: number; transactions: number };
 }
 
+export interface BankAccountNumbers {
+  routingNumber: string;
+  accountNumber: string | null;
+}
+
 export interface Wallet {
   id: number;
   ownerId: number;

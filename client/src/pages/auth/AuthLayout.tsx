@@ -13,7 +13,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
         </div>
         <div className="relative max-w-md">
           <h2 className="text-3xl font-bold leading-tight">Bank account orders, from application to first payment.</h2>
-          <p className="mt-4 text-slate-300">Submit, track and manage bank account applications with verified documents and clear status updates at every step.</p>
+          <p className="mt-4 text-slate-300">Submit and track beneficiary applications with verified documents and status updates at every step.</p>
           <ul className="mt-8 space-y-4 text-[14px] text-slate-200">
             <li className="flex items-center gap-3">
               <ShieldCheck className="h-5 w-5 text-brand-300" /> Documents stored privately with strict access control

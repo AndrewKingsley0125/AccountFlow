@@ -12,7 +12,7 @@ import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { RibbonCell } from '@/components/ReviewRibbon';
 import { WalletAddress } from '@/components/WalletAddress';
 import { ScheduleFields, scheduleToPayload, validateSchedule, type ScheduleValues } from '@/components/orders/forms';
-import type { Schedule, Wallet } from '@/types';
+import type { BankAccountNumbers, Schedule, Wallet } from '@/types';
 
 interface Row extends Schedule {
   updatedAt: string;
@@ -22,7 +22,7 @@ interface Row extends Schedule {
   reviewVersion: string | null;
   withdrawalReference: string | null;
   canWithdraw: boolean;
-  bankAccount: {
+  bankAccount: BankAccountNumbers & {
     id: number;
     bankName: string;
     accountLast4: string;
@@ -39,7 +39,10 @@ export default function SchedulesPage() {
   const qc = useQueryClient();
   const { data = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['schedules'],
-    queryFn: () => unwrap(api.get<{ schedules: Row[] }>('/admin/payment-schedules')).then((d) => d.schedules),
+    queryFn: ({ signal }) => unwrap(api.get<{ schedules: Row[] }>('/admin/payment-schedules', {
+      params: { includeBankNumbers: true }, signal,
+    })).then((d) => d.schedules),
+    gcTime: 0,
     refetchInterval: 30_000,
   });
   const showRibbon = useViewPageRecords('PAYMENT_SCHEDULE', isError ? undefined : data);
@@ -105,7 +108,9 @@ export default function SchedulesPage() {
             head={
               <tr>
                 <Th>Customer</Th>
-                <Th>Account</Th>
+                <Th>Bank</Th>
+                <Th>Routing number</Th>
+                <Th>Account number</Th>
                 <Th>Wallet address</Th>
                 <Th>Frequency</Th>
                 <Th>Amount</Th>
@@ -118,7 +123,7 @@ export default function SchedulesPage() {
             empty={!isLoading && data.length === 0 ? <EmptyState title="No payment schedules" description="Configure schedules when completing orders." /> : undefined}
           >
             {isLoading
-              ? Array.from({ length: 6 }).map((_, i) => <tr key={i}><Td colSpan={9}><Skeleton className="h-8" /></Td></tr>)
+              ? Array.from({ length: 6 }).map((_, i) => <tr key={i}><Td colSpan={11}><Skeleton className="h-8" /></Td></tr>)
               : data.map((s) => (
                   <tr key={s.id}>
                     <RibbonCell label={showRibbon(s) ? 'DUE' : undefined}>
@@ -129,7 +134,9 @@ export default function SchedulesPage() {
                         <p className="text-[12px] text-slate-500">{s.bankAccount.order.orderNumber}</p>
                       )}
                     </RibbonCell>
-                    <Td className="whitespace-nowrap">{s.bankAccount.bankName} · ****{s.bankAccount.accountLast4}</Td>
+                    <Td className="whitespace-nowrap">{s.bankAccount.bankName}</Td>
+                    <Td className="whitespace-nowrap font-mono">{s.bankAccount.routingNumber}</Td>
+                    <Td className="whitespace-nowrap font-mono">{s.bankAccount.accountNumber ?? 'Unavailable'}</Td>
                     <Td className="min-w-[220px]">
                       {s.bankAccount.wallets.length ? (
                         <ul className="max-w-[360px] space-y-2">

@@ -92,7 +92,7 @@ export function OrdersTable({
               />
             </Th>}
             {head('orderNumber', 'Order')}
-            {head('fullName', 'Account name')}
+            {head('fullName', 'Beneficiary name')}
             <Th>Owner</Th>
             <Th>Phone</Th>
             {head('status', 'Status')}

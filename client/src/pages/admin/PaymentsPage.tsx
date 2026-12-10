@@ -10,11 +10,15 @@ import { TXN_TONE } from '@/lib/status';
 import { Badge, Button, EmptyState, ErrorState, Field, ActionButton, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { PAYMENT_RIBBON, RibbonCell } from '@/components/ReviewRibbon';
-import type { BankAccount, Paged, Transaction, TransactionType, Wallet } from '@/types';
+import type { BankAccount, BankAccountNumbers, Paged, Transaction, TransactionType, Wallet } from '@/types';
 
 const PAYMENT_STATUSES = ['PENDING', 'COMPLETED', 'FAILED'] as const;
 type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
-type PaymentRow = Transaction & { unread: boolean; reviewVersion: string };
+type PaymentRow = Transaction & {
+  bankAccount: Transaction['bankAccount'] & BankAccountNumbers;
+  unread: boolean;
+  reviewVersion: string;
+};
 
 interface Summary {
   status: PaymentStatus;
@@ -141,7 +145,10 @@ export default function PaymentsPage() {
   const params = { page, pageSize: 20, search: filters.search || undefined, type: filters.type || undefined, status: filters.status || undefined };
   const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
     queryKey: ['transactions', params],
-    queryFn: () => unwrap(api.get<Paged<PaymentRow> & { summary: Summary[] }>('/admin/transactions', { params })),
+    queryFn: ({ signal }) => unwrap(api.get<Paged<PaymentRow> & { summary: Summary[] }>('/admin/transactions', {
+      params: { ...params, includeBankNumbers: true }, signal,
+    })),
+    gcTime: 0,
     placeholderData: (p) => p,
     refetchInterval: 30_000,
   });
@@ -212,6 +219,8 @@ export default function PaymentsPage() {
               <tr>
                 <Th>Reference</Th>
                 <Th>Customer</Th>
+                <Th>Routing number</Th>
+                <Th>Account number</Th>
                 <Th>Type</Th>
                 <Th>Destination</Th>
                 <Th>Date</Th>
@@ -223,14 +232,16 @@ export default function PaymentsPage() {
             empty={!isLoading && data?.items.length === 0 ? <EmptyState title="No transactions match" /> : undefined}
           >
             {isLoading || !data
-              ? Array.from({ length: 8 }).map((_, i) => <tr key={i}><Td colSpan={isAdmin ? 8 : 7}><Skeleton className="h-8" /></Td></tr>)
+              ? Array.from({ length: 8 }).map((_, i) => <tr key={i}><Td colSpan={isAdmin ? 10 : 9}><Skeleton className="h-8" /></Td></tr>)
               : data.items.map((t) => (
                   <tr key={t.id}>
                     <RibbonCell label={showRibbon(t) ? PAYMENT_RIBBON[t.status] : undefined} className="font-mono text-[12.5px] text-slate-700">{t.reference}</RibbonCell>
                     <Td>
                       <p className="font-medium text-slate-800">{t.bankAccount.owner?.fullName ?? t.bankAccount.accountHolderName}</p>
-                      <p className="text-[12px] text-slate-500">{t.bankAccount.bankName} ****{t.bankAccount.accountLast4}</p>
+                      <p className="text-[12px] text-slate-500">{t.bankAccount.bankName}</p>
                     </Td>
+                    <Td className="whitespace-nowrap font-mono">{t.bankAccount.routingNumber}</Td>
+                    <Td className="whitespace-nowrap font-mono">{t.bankAccount.accountNumber ?? 'Unavailable'}</Td>
                     <Td>
                       <span className="inline-flex items-center gap-1.5">
                         {t.type === 'TRANSFER' ? <ArrowUpRight className="h-4 w-4 text-violet-500" /> : <ArrowDownLeft className="h-4 w-4 text-emerald-600" />}
