@@ -1,12 +1,13 @@
 import { Router } from 'express';
+import { Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import { customerPortalEnabled } from '../config';
 import { prisma } from '../lib/prisma';
 import { badRequest, conflict, notFound, parse, unauthorized } from '../lib/errors';
 import { audit, actorOf } from '../lib/audit';
-import { authenticate, loadAuthUser, signAccessToken } from '../middleware/auth';
-import { changePasswordSchema, codeField, loginSchema, registerSchema, updateMeSchema } from '../schemas';
+import { authenticate, loadAuthUser, requireRole, signAccessToken } from '../middleware/auth';
+import { changeEmailSchema, changePasswordSchema, codeField, loginSchema, registerSchema, updateMeSchema } from '../schemas';
 import { confirmCode, issueCode } from '../services/verification.service';
 import { toPublicUser, userPublicSelect } from '../services/serializers';
 import { z } from 'zod';
@@ -75,6 +76,36 @@ authRouter.patch('/me', authenticate, async (req, res) => {
   await prisma.user.update({ where: { id: req.user!.id }, data: body });
   await audit({ ...actorOf(req), action: 'user.profile_updated', entityType: 'User', entityId: req.user!.id });
   res.json({ user: await publicUser(req.user!.id) });
+});
+
+authRouter.post('/change-email', authenticate, requireRole('ADMIN'), authLimiter, async (req, res) => {
+  const { newEmail, currentPassword } = parse(changeEmailSchema, req.body);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+  if (!(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    throw badRequest('Current password is incorrect', { fields: { currentPassword: ['Current password is incorrect'] } });
+  }
+  if (newEmail === user.email.toLowerCase()) {
+    throw badRequest('New email must be different', { fields: { newEmail: ['New email must be different'] } });
+  }
+
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id: user.id, email: user.email, passwordHash: user.passwordHash, isActive: true },
+        data: { email: newEmail, emailVerifiedAt: null },
+        select: userPublicSelect,
+      });
+      await audit({ ...actorOf(req), action: 'user.email_changed', entityType: 'User', entityId: user.id }, tx);
+      return updatedUser;
+    });
+    res.json({ user: toPublicUser(updated) });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === 'P2002') throw conflict('An account with this email already exists');
+      if (err.code === 'P2025') throw conflict('Your sign-in details changed. Please try again.');
+    }
+    throw err;
+  }
 });
 
 authRouter.post('/change-password', authenticate, authLimiter, async (req, res) => {

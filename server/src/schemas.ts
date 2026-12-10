@@ -61,6 +61,11 @@ export const updateMeSchema = z.object({
   phone: phoneField.nullable().optional(),
 });
 
+export const changeEmailSchema = z.object({
+  newEmail: emailField,
+  currentPassword: z.string().min(1, 'Current password is required').max(200),
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
   newPassword: passwordField,
