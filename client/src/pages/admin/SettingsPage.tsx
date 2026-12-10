@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Plus, ShieldCheck } from 'lucide-react';
+import { ShieldCheck, UserCheck, UserPlus, UserRoundX } from 'lucide-react';
 import { api, errorMessage, fieldErrors } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { qk, useStaff } from '@/lib/queries';
 import { timeAgo } from '@/lib/format';
-import { Avatar, Badge, Button, Field, Modal, PageHeader, SectionTitle } from '@/components/ui';
+import { Avatar, Badge, Button, Field, IconButton, Modal, PageHeader, SectionTitle } from '@/components/ui';
 import { AccountSettings } from '@/components/AccountSettings';
 
 export default function SettingsPage() {
@@ -61,7 +61,7 @@ function TeamSettings() {
       <div className="card mt-6 p-6">
         <SectionTitle
           icon={<ShieldCheck className="h-4 w-4" />}
-          action={<Button size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setOpen(true)}>Add team member</Button>}
+          action={<IconButton label="Add team member" tone="blue" aria-haspopup="dialog" onClick={() => setOpen(true)}><UserPlus aria-hidden="true" className="h-4 w-4" /></IconButton>}
         >
           Team & roles
         </SectionTitle>
@@ -79,7 +79,9 @@ function TeamSettings() {
               <Badge tone={s.roles.includes('ADMIN') ? 'blue' : 'violet'}>{s.roles.includes('ADMIN') ? 'Administrator' : 'Creator'}</Badge>
               {!s.isActive && <Badge tone="red">Disabled</Badge>}
               {s.id !== user?.id && (
-                <Button size="sm" variant="ghost" onClick={() => toggle(s.id, !s.isActive)}>{s.isActive ? 'Disable' : 'Enable'}</Button>
+                <IconButton label={s.isActive ? 'Disable team member' : 'Enable team member'} tone={s.isActive ? 'amber' : 'green'} onClick={() => toggle(s.id, !s.isActive)}>
+                  {s.isActive ? <UserRoundX aria-hidden="true" className="h-4 w-4" /> : <UserCheck aria-hidden="true" className="h-4 w-4" />}
+                </IconButton>
               )}
             </li>
           ))}

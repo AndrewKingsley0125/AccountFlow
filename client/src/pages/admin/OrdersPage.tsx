@@ -8,7 +8,7 @@ import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { qk } from '@/lib/queries';
 import { STATUS_META, canMove, type ColumnId } from '@/lib/status';
-import { Button, ErrorState, PageHeader, SearchInput } from '@/components/ui';
+import { Button, ErrorState, IconButton, PageHeader, SearchInput } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { EditOrderModal } from '@/components/orders/EditOrderModal';
 import { KanbanBoard } from '@/components/orders/KanbanBoard';
@@ -206,9 +206,9 @@ export default function OrdersPage() {
         subtitle="Manage bank account applications and processing"
         actions={
           isAdmin && (
-            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>
-              Create Order
-            </Button>
+            <IconButton label="Create order" tone="blue" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+              <Plus aria-hidden="true" className="h-5 w-5" />
+            </IconButton>
           )
         }
       />
@@ -285,17 +285,15 @@ export default function OrdersPage() {
             )}
           </Popover>
           {hasFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<RotateCcw className="h-3.5 w-3.5" />}
+            <IconButton
+              label="Reset order filters"
               onClick={() => {
                 setSearch('');
                 setParam({ date: null, from: null, to: null, docs: null, q: null });
               }}
             >
-              Reset
-            </Button>
+              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+            </IconButton>
           )}
         </div>
       </div>

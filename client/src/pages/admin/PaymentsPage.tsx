@@ -125,8 +125,8 @@ function NewTransactionModal({ open, onClose, onDone }: { open: boolean; onClose
 }
 
 const ACTIONS = [
-  { action: 'confirm', label: 'Confirm', variant: 'success', icon: CircleCheck },
-  { action: 'fail', label: 'Fail', variant: 'ghost', icon: CircleX },
+  { action: 'confirm', label: 'Confirm payment', tone: 'green', icon: CircleCheck },
+  { action: 'fail', label: 'Mark payment failed', tone: 'red', icon: CircleX },
 ] as const;
 
 export default function PaymentsPage() {
@@ -173,7 +173,11 @@ export default function PaymentsPage() {
       <PageHeader
         title="Payments"
         subtitle="Review payments and their status"
-        actions={isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>New transaction</Button>}
+        actions={isAdmin && (
+          <IconButton label="New transaction" tone="blue" aria-haspopup="dialog" onClick={() => setCreating(true)}>
+            <Plus aria-hidden="true" className="h-5 w-5" />
+          </IconButton>
+        )}
       />
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
@@ -246,13 +250,13 @@ export default function PaymentsPage() {
                     <Td className="whitespace-nowrap text-right font-semibold tabular-nums text-slate-900">{money(t.amount, t.currency)}</Td>
                     <Td><Badge tone={TXN_TONE[t.status]}>{t.status.charAt(0) + t.status.slice(1).toLowerCase()}</Badge></Td>
                     {isAdmin && <Td>
-                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
-                        {t.status === 'PENDING' && ACTIONS.map(({ action, variant, label, icon: Icon }) => (
-                          <Button key={action} size="sm" variant={variant} icon={<Icon className="h-4 w-4" />} loading={busy === `${t.id}:${action}`} disabled={!!busy} onClick={() => act(t, action)}>
-                            {label}
-                          </Button>
+                      <div className="flex items-center gap-1 whitespace-nowrap">
+                        {t.status === 'PENDING' && ACTIONS.map(({ action, tone, label, icon: Icon }) => (
+                          <IconButton key={action} label={label} tone={tone} loading={busy === `${t.id}:${action}`} disabled={!!busy} onClick={() => act(t, action)}>
+                            <Icon aria-hidden="true" className="h-4 w-4" />
+                          </IconButton>
                         ))}
-                        <IconButton label="Delete transaction" className="hover:text-rose-600" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 className="h-4 w-4" /></IconButton>
+                        <IconButton label="Delete transaction" tone="red" aria-haspopup="dialog" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
                       </div>
                     </Td>}
                   </tr>

@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { qk } from '@/lib/queries';
 import { FREQUENCY_LABEL, NETWORK_LABEL, formatDate, formatDay, maskAddress, money } from '@/lib/format';
 import { TXN_TONE } from '@/lib/status';
-import { Badge, Button, EmptyState, Field, InfoItem, Modal, SectionTitle } from '@/components/ui';
+import { Badge, Button, EmptyState, Field, IconButton, InfoItem, Modal, SectionTitle } from '@/components/ui';
 import { WalletAddress } from '@/components/WalletAddress';
 import type { OrderDetail, Wallet, WalletNetwork } from '@/types';
 import { BankAccountFields, ScheduleFields, emptyBankAccount, scheduleToPayload, validateBankAccount, validateSchedule, type BankAccountValues, type ScheduleValues } from './forms';
@@ -82,9 +82,9 @@ function BankAccountSection({ order, isAdmin }: { order: OrderDetail; isAdmin: b
         icon={<Landmark className="h-4 w-4" />}
         action={
           isAdmin && canEnter && !editing ? (
-            <Button size="sm" variant="secondary" icon={acc ? <Pencil className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />} onClick={startEdit}>
-              {acc ? 'Edit' : 'Add details'}
-            </Button>
+            <IconButton label={acc ? 'Edit bank account' : 'Add bank account details'} tone="blue" onClick={startEdit}>
+              {acc ? <Pencil aria-hidden="true" className="h-4 w-4" /> : <Plus aria-hidden="true" className="h-4 w-4" />}
+            </IconButton>
           ) : undefined
         }
       >
@@ -110,9 +110,9 @@ function BankAccountSection({ order, isAdmin }: { order: OrderDetail; isAdmin: b
             <span className="flex items-center gap-1 font-mono">
               {revealed ?? `****${acc.accountLast4}`}
               {isAdmin && (
-                <button onClick={() => (revealed ? setRevealed(null) : reveal())} className="ml-1 text-slate-400 hover:text-slate-700" aria-label={revealed ? 'Hide account number' : 'Reveal account number'} title="Reveal (audited)">
-                  {revealed ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                </button>
+                <IconButton label={revealed ? 'Hide account number' : 'Reveal account number (audited)'} className="!h-6 !w-6" onClick={() => (revealed ? setRevealed(null) : reveal())}>
+                  {revealed ? <EyeOff aria-hidden="true" className="h-3.5 w-3.5" /> : <Eye aria-hidden="true" className="h-3.5 w-3.5" />}
+                </IconButton>
               )}
             </span>
           </InfoItem>
@@ -178,9 +178,9 @@ function ScheduleSection({ order, isAdmin }: { order: OrderDetail; isAdmin: bool
         icon={<CalendarClock className="h-4 w-4" />}
         action={
           isAdmin && acc && !editing ? (
-            <Button size="sm" variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={startEdit}>
-              {s ? 'Edit' : 'Configure'}
-            </Button>
+            <IconButton label={s ? 'Edit payment schedule' : 'Configure payment schedule'} tone="blue" onClick={startEdit}>
+              {s ? <Pencil aria-hidden="true" className="h-4 w-4" /> : <CalendarClock aria-hidden="true" className="h-4 w-4" />}
+            </IconButton>
           ) : undefined
         }
       >
@@ -256,20 +256,19 @@ function WalletRow({ wallet, order, isAdmin }: { wallet: Wallet; order: OrderDet
         {isAdmin && (!wallet.isVerified || order.bankAccount) && (
           <div className="ml-auto flex flex-wrap justify-end gap-1.5">
             {!wallet.isVerified && (
-              <Button size="sm" variant="secondary" onClick={() => setVerifyOpen(true)}>
-                Verify
-              </Button>
+              <IconButton label="Verify wallet" tone="green" aria-haspopup="dialog" onClick={() => setVerifyOpen(true)}>
+                <BadgeCheck aria-hidden="true" className="h-4 w-4" />
+              </IconButton>
             )}
             {order.bankAccount && (
-              <Button
-                size="sm"
-                variant="ghost"
-                icon={linked ? <Link2Off className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+              <IconButton
+                label={linked ? 'Unlink wallet' : 'Link wallet'}
+                tone={linked ? 'amber' : 'blue'}
                 loading={busy}
                 onClick={() => run(() => api.patch(`/admin/wallets/${wallet.id}`, { bankAccountId: linked ? null : order.bankAccount!.id }), linked ? 'Wallet unlinked' : 'Wallet linked')}
               >
-                {linked ? 'Unlink' : 'Link'}
-              </Button>
+                {linked ? <Link2Off aria-hidden="true" className="h-4 w-4" /> : <Link2 aria-hidden="true" className="h-4 w-4" />}
+              </IconButton>
             )}
           </div>
         )}
@@ -329,9 +328,9 @@ function WalletsSection({ order, isAdmin }: { order: OrderDetail; isAdmin: boole
         icon={<WalletIcon className="h-4 w-4" />}
         action={
           isAdmin && !adding ? (
-            <Button size="sm" variant="secondary" icon={<Plus className="h-3.5 w-3.5" />} onClick={() => setAdding(true)}>
-              Add wallet
-            </Button>
+            <IconButton label="Add wallet" tone="blue" onClick={() => setAdding(true)}>
+              <Plus aria-hidden="true" className="h-4 w-4" />
+            </IconButton>
           ) : undefined
         }
       >

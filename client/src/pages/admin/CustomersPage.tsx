@@ -8,7 +8,7 @@ import { api, errorMessage, fieldErrors, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { bankAccountsQuery, qk } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, formatPhone, money } from '@/lib/format';
-import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, Modal, PageHeader, SearchInput, Skeleton, StatusBadge, Table, Td, Th } from '@/components/ui';
+import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, SearchInput, Skeleton, StatusBadge, Table, Td, Th } from '@/components/ui';
 import { BankAccountNumber } from '@/components/BankAccountNumber';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { isPhoneValid, PhoneInput, phoneFromE164, phoneToE164, type PhoneValue } from '@/components/PhoneInput';
@@ -193,7 +193,7 @@ export default function CustomersPage() {
       <PageHeader title="Customers" actions={
         <>
           <SearchInput value={search} onChange={setSearch} placeholder="Search customers…" className="w-64" />
-          {isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(null)}>Add customer</Button>}
+          {isAdmin && <IconButton label="Add customer" tone="blue" aria-haspopup="dialog" onClick={() => setEditing(null)}><Plus aria-hidden="true" className="h-5 w-5" /></IconButton>}
         </>
       } />
       {isError ? (
@@ -250,37 +250,37 @@ export default function CustomersPage() {
                       )}
                     </Td>
                     <Td>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={<Landmark aria-hidden="true" className="h-3.5 w-3.5" />}
-                        onClick={() => setAccountCustomer(c)}
-                        aria-label={'View accounts for ' + c.fullName + ' (' + c.counts.bankAccounts + ')'}
-                        aria-haspopup="dialog"
-                      >
-                        View accounts
+                      <div className="flex items-center gap-1.5">
+                        <IconButton
+                          label={`View accounts for ${c.fullName} (${c.counts.bankAccounts})`}
+                          tooltip="View accounts"
+                          tone="blue"
+                          aria-haspopup="dialog"
+                          onClick={() => setAccountCustomer(c)}
+                        >
+                          <Landmark aria-hidden="true" className="h-4 w-4" />
+                        </IconButton>
                         <Badge>{c.counts.bankAccounts}</Badge>
-                      </Button>
+                      </div>
                     </Td>
                     <Td className="whitespace-nowrap">{formatDate(c.createdAt)}</Td>
                     {isAdmin && (
                       <Td>
                         <div className="flex items-center gap-2">
-                          <Button size="sm" variant="secondary" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => setEditing(c)}>
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            className={c.isActive ? '!text-amber-700' : '!text-emerald-700'}
-                            icon={c.isActive ? <Ban className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
+                          <IconButton label="Edit customer" tone="blue" aria-haspopup="dialog" onClick={() => setEditing(c)}>
+                            <Pencil aria-hidden="true" className="h-4 w-4" />
+                          </IconButton>
+                          <IconButton
+                            label={c.isActive ? 'Disable customer' : 'Enable customer'}
+                            tone={c.isActive ? 'amber' : 'green'}
+                            aria-haspopup="dialog"
                             onClick={() => setToggling(c)}
                           >
-                            {c.isActive ? 'Disable' : 'Enable'}
-                          </Button>
-                          <Button size="sm" variant="secondary" className="!text-rose-700" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setDeleting(c)}>
-                            Delete
-                          </Button>
+                            {c.isActive ? <Ban aria-hidden="true" className="h-4 w-4" /> : <UserCheck aria-hidden="true" className="h-4 w-4" />}
+                          </IconButton>
+                          <IconButton label="Delete customer" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(c)}>
+                            <Trash2 aria-hidden="true" className="h-4 w-4" />
+                          </IconButton>
                         </div>
                       </Td>
                     )}

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import { Check, Copy, Inbox, Loader2, Search, X } from 'lucide-react';
@@ -47,17 +47,127 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-export function IconButton({ label, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+const ACTION_COLOR = {
+  slate: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+  blue: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
+  green: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100',
+  amber: 'bg-amber-50 text-amber-800 hover:bg-amber-100',
+  red: 'bg-rose-50 text-rose-700 hover:bg-rose-100',
+};
+
+interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  label: string;
+  tooltip?: string;
+  tone?: keyof typeof ACTION_COLOR;
+  loading?: boolean;
+}
+
+export function IconButton({
+  label, tooltip, tone = 'slate', loading, className, children, disabled, title,
+  onPointerEnter, onPointerLeave, onFocus, onBlur, onClick, ...rest
+}: IconButtonProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const keyboardFocus = useRef(false);
+  const [open, setOpen] = useState(false);
+  const message = tooltip ?? title ?? label;
+
+  function showTooltip() {
+    clearTimeout(closeTimer.current);
+    setOpen(true);
+  }
+
+  function hideTooltip() {
+    clearTimeout(closeTimer.current);
+    setOpen(false);
+  }
+
+  function scheduleHide() {
+    if (keyboardFocus.current) return;
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(hideTooltip, 120);
+  }
+
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+
+  useLayoutEffect(() => {
+    const control = button.current;
+    const tip = bubble.current;
+    if (!open || !control || !tip) return;
+
+    const anchor = control.getBoundingClientRect();
+    const { width, height } = tip.getBoundingClientRect();
+    const left = anchor.left + (anchor.width - width) / 2;
+    tip.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
+    tip.style.top = `${anchor.top >= height + 14 ? anchor.top - height - 6 : anchor.bottom + 6}px`;
+
+    function dismiss() {
+      setOpen(false);
+    }
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      dismiss();
+    }
+    window.addEventListener('keydown', dismissOnEscape, true);
+    window.addEventListener('scroll', dismiss, true);
+    window.addEventListener('resize', dismiss);
+    return () => {
+      window.removeEventListener('keydown', dismissOnEscape, true);
+      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('resize', dismiss);
+    };
+  }, [open, message]);
+
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className={clsx('inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800', className)}
-      {...rest}
-    >
-      {children}
-    </button>
+    <>
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        aria-busy={loading || undefined}
+        disabled={disabled || loading}
+        className={clsx('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-50', ACTION_COLOR[tone], className)}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'touch') showTooltip();
+          onPointerEnter?.(event);
+        }}
+        onPointerLeave={(event) => {
+          scheduleHide();
+          onPointerLeave?.(event);
+        }}
+        onFocus={(event) => {
+          keyboardFocus.current = event.currentTarget.matches(':focus-visible');
+          if (keyboardFocus.current) showTooltip();
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          keyboardFocus.current = false;
+          hideTooltip();
+          onBlur?.(event);
+        }}
+        onClick={(event) => {
+          hideTooltip();
+          onClick?.(event);
+        }}
+        {...rest}
+      >
+        {loading ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" /> : children}
+      </button>
+      {open && createPortal(
+        <span
+          ref={bubble}
+          role="tooltip"
+          className="fixed z-[100] max-w-[calc(100vw-16px)] rounded-md bg-slate-900 px-2.5 py-1.5 text-center text-xs font-medium leading-4 text-white shadow-lg"
+          onPointerEnter={showTooltip}
+          onPointerLeave={scheduleHide}
+        >
+          {message}
+        </span>,
+        document.body,
+      )}
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { BadgeCheck, Plus, ShieldAlert, Trash2 } from 'lucide-react';
+import { BadgeCheck, BadgeX, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { NETWORK_LABEL, formatDate, maskAddress } from '@/lib/format';
@@ -115,7 +115,7 @@ export default function WalletsPage() {
         actions={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search address, label, owner…" className="w-72" />
-            {isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add wallet</Button>}
+            {isAdmin && <IconButton label="Add wallet" tone="blue" aria-haspopup="dialog" onClick={() => setAdding(true)}><Plus aria-hidden="true" className="h-5 w-5" /></IconButton>}
           </>
         }
       />
@@ -137,7 +137,7 @@ export default function WalletsPage() {
                 <Th>Status</Th>
                 <Th>Transfers</Th>
                 <Th>Added</Th>
-                {isAdmin && <Th />}
+                {isAdmin && <Th>Actions</Th>}
               </tr>
             }
             empty={!isLoading && data.length === 0 ? <EmptyState title="No wallets yet" /> : undefined}
@@ -169,13 +169,17 @@ export default function WalletsPage() {
                     <Td className="whitespace-nowrap text-slate-500">{formatDate(w.createdAt)}</Td>
                     {isAdmin && (
                       <Td>
-                        <div className="flex justify-end gap-1">
+                        <div className="flex items-center gap-1">
                           {w.isVerified ? (
-                            <Button size="sm" variant="ghost" onClick={() => act(() => api.patch(`/admin/wallets/${w.id}/verify`, { isVerified: false }), 'Verification revoked', () => undefined)}>Revoke</Button>
+                            <IconButton label="Revoke wallet verification" tone="amber" disabled={busy} onClick={() => act(() => api.patch(`/admin/wallets/${w.id}/verify`, { isVerified: false }), 'Verification revoked', () => undefined)}>
+                              <BadgeX aria-hidden="true" className="h-4 w-4" />
+                            </IconButton>
                           ) : (
-                            <Button size="sm" variant="secondary" onClick={() => setVerifying(w)}>Verify</Button>
+                            <IconButton label="Verify wallet" tone="green" aria-haspopup="dialog" onClick={() => setVerifying(w)}>
+                              <BadgeCheck aria-hidden="true" className="h-4 w-4" />
+                            </IconButton>
                           )}
-                          <IconButton label="Delete wallet" className="hover:text-rose-600" onClick={() => setRemoving(w)}><Trash2 className="h-4 w-4" /></IconButton>
+                          <IconButton label="Delete wallet" tone="red" aria-haspopup="dialog" onClick={() => setRemoving(w)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
                         </div>
                       </Td>
                     )}

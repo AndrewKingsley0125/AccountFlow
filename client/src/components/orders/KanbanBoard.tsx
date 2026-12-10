@@ -46,8 +46,8 @@ function DraggableCard({ order, selected, onOpen, actions }: { order: OrderCard;
       </div>
       {actions && (
         <div className="absolute right-2.5 top-2.5 flex gap-1">
-          <IconButton label={`Edit ${order.orderNumber}`} className="!h-7 !w-7" onClick={() => actions.onEdit(order)}><Pencil className="h-3.5 w-3.5" /></IconButton>
-          <IconButton label={`Delete ${order.orderNumber}`} className="!h-7 !w-7 hover:text-rose-600" onClick={() => actions.onDelete(order)}><Trash2 className="h-3.5 w-3.5" /></IconButton>
+          <IconButton label={`Edit ${order.orderNumber}`} tone="blue" className="!h-7 !w-7" aria-haspopup="dialog" onClick={() => actions.onEdit(order)}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></IconButton>
+          <IconButton label={`Delete ${order.orderNumber}`} tone="red" className="!h-7 !w-7" aria-haspopup="dialog" onClick={() => actions.onDelete(order)}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></IconButton>
         </div>
       )}
     </div>

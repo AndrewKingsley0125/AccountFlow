@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import {
   AlertTriangle,
   BadgeCheck,
+  BadgeX,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -20,6 +21,7 @@ import {
   MessageSquare,
   PanelRightClose,
   PanelRightOpen,
+  MoveRight,
   Trash2,
   UserRound,
   X,
@@ -178,12 +180,12 @@ function LicenseSection({ order }: { order: OrderDetail }) {
               </div>
             ) : (
               <>
-                <Button variant="secondary" onClick={() => setRejecting(true)}>
-                  Reject
-                </Button>
-                <Button variant="success" icon={<BadgeCheck className="h-4 w-4" />} loading={busy} disabled={viewing.status === 'VERIFIED'} onClick={() => review(viewing, 'VERIFIED')}>
-                  {viewing.status === 'VERIFIED' ? 'Verified' : 'Mark verified'}
-                </Button>
+                <IconButton label="Reject document" tone="red" onClick={() => setRejecting(true)}>
+                  <BadgeX aria-hidden="true" className="h-4 w-4" />
+                </IconButton>
+                <IconButton label={viewing.status === 'VERIFIED' ? 'Document verified' : 'Verify document'} tone="green" loading={busy} disabled={viewing.status === 'VERIFIED'} onClick={() => review(viewing, 'VERIFIED')}>
+                  <BadgeCheck aria-hidden="true" className="h-4 w-4" />
+                </IconButton>
               </>
             )
           ) : undefined
@@ -281,9 +283,9 @@ function CredentialReveal({ order, field }: { order: OrderDetail; field: 'passwo
     <span className="flex items-center gap-1">
       <span className="font-mono">{value ?? '••••••••'}</span>
       {value && <CopyButton value={value} label="Copy" className="h-6 w-6" />}
-      <button onClick={() => (value ? setValue(null) : reveal())} className="text-slate-400 hover:text-slate-700" aria-label={value ? 'Hide' : 'Reveal (audited)'} title="Reveal (audited)" disabled={busy}>
-        {value ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-      </button>
+      <IconButton label={value ? 'Hide value' : 'Reveal value (audited)'} className="!h-6 !w-6" loading={busy} onClick={() => (value ? setValue(null) : reveal())}>
+        {value ? <EyeOff aria-hidden="true" className="h-3.5 w-3.5" /> : <Eye aria-hidden="true" className="h-3.5 w-3.5" />}
+      </IconButton>
     </span>
   );
 }
@@ -291,26 +293,28 @@ function CredentialReveal({ order, field }: { order: OrderDetail; field: 'passwo
 // ── Overview ────────────────────────────────────────────────────
 function OverviewTab({ order }: { order: OrderDetail }) {
   const { hasRole } = useAuth();
+  const isAdmin = hasRole('ADMIN');
+  const owner = isAdmin ? order.customer : null;
   return (
     <div className="space-y-5">
-      {order.customer && <section>
+      {owner && <section>
         <SectionTitle icon={<UserRound className="h-4 w-4" />}>Owner</SectionTitle>
         <p className="mb-3 -mt-1 text-[12px] text-slate-500">The customer associated with this order.</p>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-          <InfoItem label="Name">{order.customer?.fullName ?? order.ownerName ?? '—'}</InfoItem>
+          <InfoItem label="Name">{owner.fullName}</InfoItem>
           <InfoItem label="Customer email">
             <span className="flex items-center gap-1">
-              <span className="truncate">{order.customer?.email ?? '—'}</span>
-              {order.customer?.emailVerifiedAt && <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
-              {order.customer?.email && <CopyButton value={order.customer.email} label="Copy email" className="h-6 w-6" />}
+              <span className="truncate">{owner.email}</span>
+              {owner.emailVerifiedAt && <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
+              {owner.email && <CopyButton value={owner.email} label="Copy email" className="h-6 w-6" />}
             </span>
           </InfoItem>
-          <InfoItem label="Customer phone">{formatPhone(order.customer?.phone)}</InfoItem>
-          <InfoItem label="Member since">{formatDate(order.customer?.createdAt)}</InfoItem>
+          <InfoItem label="Customer phone">{formatPhone(owner.phone)}</InfoItem>
+          <InfoItem label="Member since">{formatDate(owner.createdAt)}</InfoItem>
         </dl>
       </section>}
 
-      <section className="border-t border-slate-100 pt-5">
+      <section className={owner ? 'border-t border-slate-100 pt-5' : undefined}>
         <SectionTitle icon={<FileText className="h-4 w-4" />}>Account Application</SectionTitle>
         <p className="mb-3 -mt-1 text-[12px] text-slate-500">Details for the bank account requested in this order.</p>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
@@ -329,7 +333,7 @@ function OverviewTab({ order }: { order: OrderDetail }) {
             </span>
           </InfoItem>}
           {order.address && <InfoItem label="Address">{order.address}</InfoItem>}
-          {(hasRole('ADMIN') || order.status !== 'COMPLETED') && (
+          {(isAdmin || order.status !== 'COMPLETED') && (
             <InfoItem label="Password">
               <CredentialReveal key={order.id} order={order} field="password" />
             </InfoItem>
@@ -348,7 +352,7 @@ function OverviewTab({ order }: { order: OrderDetail }) {
         </dl>
       </section>
 
-      {(hasRole('ADMIN') || order.status !== 'COMPLETED') && (
+      {(isAdmin || order.status !== 'COMPLETED') && (
         <Collapsible title="Identity documents" icon={<IdCard className="h-4 w-4" />}>
           <LicenseSection order={order} />
         </Collapsible>
@@ -395,9 +399,9 @@ function MoveToMenu({ order, onMove }: { order: OrderDetail; onMove: (order: Ord
   const columns = COLUMNS.filter((c) => c.id !== columnOf(order.status) && c.statuses.some((s) => allowed.includes(s)));
   return (
     <div ref={ref} className="relative">
-      <Button variant="secondary" disabled={!columns.length} onClick={() => setOpen((o) => !o)}>
-        Move to <ChevronDown className="h-4 w-4" />
-      </Button>
+      <IconButton label="Move order to another status" tone="blue" aria-expanded={open} disabled={!columns.length} onClick={() => setOpen((o) => !o)}>
+        <MoveRight aria-hidden="true" className="h-4 w-4" />
+      </IconButton>
       {open && (
         <div className="absolute bottom-full left-0 z-10 mb-2 w-52 animate-fade-in overflow-hidden rounded-lg bg-white py-1 shadow-lift ring-1 ring-slate-200">
           {columns.map((c) => (
@@ -559,11 +563,11 @@ export function OrderDrawer({
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-6 py-4">
       <MoveToMenu order={order} onMove={onMove} />
       <div className="flex gap-2">
-        <Button variant="secondary" icon={<MessageSquare className="h-4 w-4" />} onClick={() => setNoteOpen(true)}>
-          Add Note
-        </Button>
+        <IconButton label="Add note" tone="blue" aria-haspopup="dialog" onClick={() => setNoteOpen(true)}>
+          <MessageSquare aria-hidden="true" className="h-4 w-4" />
+        </IconButton>
         {isAdmin && (
-          <IconButton label="Delete order" className="hover:text-rose-600" disabled={busy} onClick={() => setDeleting(order)}><Trash2 className="h-4 w-4" /></IconButton>
+          <IconButton label="Delete order" tone="red" aria-haspopup="dialog" disabled={busy} onClick={() => setDeleting(order)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
         )}
       </div>
     </footer>

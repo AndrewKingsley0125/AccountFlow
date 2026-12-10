@@ -154,10 +154,10 @@ export default function BankAccountsPage() {
                     <Td className="whitespace-nowrap text-slate-500">{formatDate(a.verifiedAt)}</Td>
                     <Td className="whitespace-nowrap">
                       <div className="flex items-center gap-1">
-                        <Button size="sm" variant="secondary" icon={<FileText className="h-3.5 w-3.5" />} onClick={() => setSelected(a)}>
-                          View details
-                        </Button>
-                        {canReveal && <IconButton label="Delete bank account" className="hover:text-rose-600" onClick={() => setDeleting(a)}><Trash2 className="h-4 w-4" /></IconButton>}
+                        <IconButton label="View bank account details" tone="blue" aria-haspopup="dialog" onClick={() => setSelected(a)}>
+                          <FileText aria-hidden="true" className="h-4 w-4" />
+                        </IconButton>
+                        {canReveal && <IconButton label="Delete bank account" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(a)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>}
                       </div>
                     </Td>
                   </tr>

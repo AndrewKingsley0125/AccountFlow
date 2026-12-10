@@ -156,16 +156,16 @@ export default function SchedulesPage() {
                       {s.withdrawalReference && <p className="mt-1 text-xs text-slate-500">{s.withdrawalReference}</p>}
                     </Td>
                     <Td>
-                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
+                      <div className="flex items-center gap-1 whitespace-nowrap">
                         {isAdmin ? (
                           <>
-                            <IconButton label="Edit schedule" onClick={() => edit(s)}><Pencil className="h-4 w-4" /></IconButton>
-                            <IconButton label="Delete payment schedule" className="hover:text-rose-600" onClick={() => setDeleting(s)}><Trash2 className="h-4 w-4" /></IconButton>
+                            <IconButton label="Edit schedule" tone="blue" aria-haspopup="dialog" onClick={() => edit(s)}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
+                            <IconButton label="Delete payment schedule" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(s)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
                           </>
                         ) : s.canWithdraw ? (
-                          <Button size="sm" variant="secondary" icon={<ArrowDownToLine className="h-3.5 w-3.5" />} loading={withdrawing === s.id} disabled={withdrawing !== null} onClick={() => withdraw(s)}>
-                            Withdraw
-                          </Button>
+                          <IconButton label="Withdraw scheduled payment" tone="blue" loading={withdrawing === s.id} disabled={withdrawing !== null} onClick={() => withdraw(s)}>
+                            <ArrowDownToLine aria-hidden="true" className="h-4 w-4" />
+                          </IconButton>
                         ) : null}
                       </div>
                     </Td>
