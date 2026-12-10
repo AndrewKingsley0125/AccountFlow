@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { ImagePlus, RefreshCw, X } from 'lucide-react';
 
-const MAX_MB = 5;
 const ACCEPT = ['image/jpeg', 'image/png', 'image/webp'];
 
 export function FileDrop({
@@ -34,7 +33,6 @@ export function FileDrop({
     setLocalError('');
     if (!f) return;
     if (!ACCEPT.includes(f.type)) return setLocalError('Use a JPEG, PNG or WebP image');
-    if (f.size > MAX_MB * 1024 * 1024) return setLocalError(`Image must be under ${MAX_MB} MB`);
     onFile(f);
   }
 
@@ -81,7 +79,7 @@ export function FileDrop({
             <span className="text-[13px] font-medium text-slate-700">
               <span className="text-brand-600">Click to upload</span> or drag and drop
             </span>
-            <span className="text-[11.5px] text-slate-400">JPEG, PNG or WebP · max {MAX_MB} MB</span>
+            <span className="text-[11.5px] text-slate-400">JPEG, PNG or WebP</span>
           </button>
         )}
         <input ref={input} type="file" accept={ACCEPT.join(',')} className="hidden" onChange={(e) => (accept(e.target.files?.[0]), (e.target.value = ''))} />
