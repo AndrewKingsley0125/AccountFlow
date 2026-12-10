@@ -8,7 +8,7 @@ import { RibbonCell } from '@/components/ReviewRibbon';
 import { useAuth } from '@/lib/auth';
 import { bankAccountsQuery, useViewPageRecords } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, money } from '@/lib/format';
-import { Button, EmptyState, ErrorState, IconButton, InfoItem, Modal, PageHeader, SearchInput, SectionTitle, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Button, EmptyState, ErrorState, ActionButton, InfoItem, Modal, PageHeader, SearchInput, SectionTitle, Skeleton, Table, Td, Th } from '@/components/ui';
 import type { BankAccountRow as Row } from '@/types';
 
 function BankAccountDetails({ account, canReveal, onClose }: {
@@ -154,10 +154,10 @@ export default function BankAccountsPage() {
                     <Td className="whitespace-nowrap text-slate-500">{formatDate(a.verifiedAt)}</Td>
                     <Td className="whitespace-nowrap">
                       <div className="flex items-center gap-1">
-                        <IconButton label="View bank account details" tone="blue" aria-haspopup="dialog" onClick={() => setSelected(a)}>
+                        <ActionButton label="View bank account details" tone="blue" aria-haspopup="dialog" onClick={() => setSelected(a)}>
                           <FileText aria-hidden="true" className="h-4 w-4" />
-                        </IconButton>
-                        {canReveal && <IconButton label="Delete bank account" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(a)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>}
+                        </ActionButton>
+                        {canReveal && <ActionButton label="Delete bank account" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(a)}><Trash2 aria-hidden="true" className="h-4 w-4" /></ActionButton>}
                       </div>
                     </Td>
                   </tr>

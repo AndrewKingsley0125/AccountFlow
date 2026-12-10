@@ -5,7 +5,7 @@ import { BadgeCheck, BadgeX, Plus, ShieldAlert, Trash2 } from 'lucide-react';
 import { api, errorMessage, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { NETWORK_LABEL, formatDate, maskAddress } from '@/lib/format';
-import { Badge, Button, CopyButton, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, CopyButton, EmptyState, ErrorState, Field, ActionButton, Modal, PageHeader, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { CustomerPicker } from '@/components/CustomerPicker';
 import type { Wallet, WalletNetwork } from '@/types';
@@ -115,7 +115,7 @@ export default function WalletsPage() {
         actions={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search address, label, owner…" className="w-72" />
-            {isAdmin && <IconButton label="Add wallet" tone="blue" aria-haspopup="dialog" onClick={() => setAdding(true)}><Plus aria-hidden="true" className="h-5 w-5" /></IconButton>}
+            {isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setAdding(true)}>Add wallet</Button>}
           </>
         }
       />
@@ -171,15 +171,15 @@ export default function WalletsPage() {
                       <Td>
                         <div className="flex items-center gap-1">
                           {w.isVerified ? (
-                            <IconButton label="Revoke wallet verification" tone="amber" disabled={busy} onClick={() => act(() => api.patch(`/admin/wallets/${w.id}/verify`, { isVerified: false }), 'Verification revoked', () => undefined)}>
+                            <ActionButton label="Revoke wallet verification" tone="amber" disabled={busy} onClick={() => act(() => api.patch(`/admin/wallets/${w.id}/verify`, { isVerified: false }), 'Verification revoked', () => undefined)}>
                               <BadgeX aria-hidden="true" className="h-4 w-4" />
-                            </IconButton>
+                            </ActionButton>
                           ) : (
-                            <IconButton label="Verify wallet" tone="green" aria-haspopup="dialog" onClick={() => setVerifying(w)}>
+                            <ActionButton label="Verify wallet" tone="green" aria-haspopup="dialog" onClick={() => setVerifying(w)}>
                               <BadgeCheck aria-hidden="true" className="h-4 w-4" />
-                            </IconButton>
+                            </ActionButton>
                           )}
-                          <IconButton label="Delete wallet" tone="red" aria-haspopup="dialog" onClick={() => setRemoving(w)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
+                          <ActionButton label="Delete wallet" tone="red" aria-haspopup="dialog" onClick={() => setRemoving(w)}><Trash2 aria-hidden="true" className="h-4 w-4" /></ActionButton>
                         </div>
                       </Td>
                     )}

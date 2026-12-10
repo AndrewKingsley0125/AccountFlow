@@ -7,7 +7,7 @@ import { api, errorMessage, fieldErrors, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { FREQUENCY_LABEL, NETWORK_LABEL, formatDay, money } from '@/lib/format';
 import { qk, useViewPageRecords } from '@/lib/queries';
-import { Badge, Button, EmptyState, ErrorState, IconButton, Modal, PageHeader, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, ActionButton, Modal, PageHeader, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { RibbonCell } from '@/components/ReviewRibbon';
 import { WalletAddress } from '@/components/WalletAddress';
@@ -159,13 +159,13 @@ export default function SchedulesPage() {
                       <div className="flex items-center gap-1 whitespace-nowrap">
                         {isAdmin ? (
                           <>
-                            <IconButton label="Edit schedule" tone="blue" aria-haspopup="dialog" onClick={() => edit(s)}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
-                            <IconButton label="Delete payment schedule" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(s)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
+                            <ActionButton label="Edit schedule" tone="blue" aria-haspopup="dialog" onClick={() => edit(s)}><Pencil aria-hidden="true" className="h-4 w-4" /></ActionButton>
+                            <ActionButton label="Delete payment schedule" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(s)}><Trash2 aria-hidden="true" className="h-4 w-4" /></ActionButton>
                           </>
                         ) : s.canWithdraw ? (
-                          <IconButton label="Withdraw scheduled payment" tone="blue" loading={withdrawing === s.id} disabled={withdrawing !== null} onClick={() => withdraw(s)}>
+                          <ActionButton label="Withdraw scheduled payment" tone="blue" loading={withdrawing === s.id} disabled={withdrawing !== null} onClick={() => withdraw(s)}>
                             <ArrowDownToLine aria-hidden="true" className="h-4 w-4" />
-                          </IconButton>
+                          </ActionButton>
                         ) : null}
                       </div>
                     </Td>

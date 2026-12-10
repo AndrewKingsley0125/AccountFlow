@@ -47,6 +47,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
+export function IconButton({ label, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={clsx('inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-800', className)}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
 const ACTION_COLOR = {
   slate: 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
   blue: 'bg-brand-50 text-brand-700 hover:bg-brand-100',
@@ -55,17 +69,17 @@ const ACTION_COLOR = {
   red: 'bg-rose-50 text-rose-700 hover:bg-rose-100',
 };
 
-interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+interface ActionButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   label: string;
   tooltip?: string;
   tone?: keyof typeof ACTION_COLOR;
   loading?: boolean;
 }
 
-export function IconButton({
+export function ActionButton({
   label, tooltip, tone = 'slate', loading, className, children, disabled, title,
   onPointerEnter, onPointerLeave, onFocus, onBlur, onClick, ...rest
-}: IconButtonProps) {
+}: ActionButtonProps) {
   const button = useRef<HTMLButtonElement>(null);
   const bubble = useRef<HTMLSpanElement>(null);
   const closeTimer = useRef<ReturnType<typeof setTimeout>>();

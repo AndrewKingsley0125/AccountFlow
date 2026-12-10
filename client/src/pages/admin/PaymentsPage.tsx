@@ -7,7 +7,7 @@ import { useAuth } from '@/lib/auth';
 import { formatDateTime, formatDay, maskAddress, money } from '@/lib/format';
 import { qk, useViewPageRecords } from '@/lib/queries';
 import { TXN_TONE } from '@/lib/status';
-import { Badge, Button, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
+import { Badge, Button, EmptyState, ErrorState, Field, ActionButton, Modal, PageHeader, Pagination, SearchInput, Skeleton, Table, Td, Th } from '@/components/ui';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { PAYMENT_RIBBON, RibbonCell } from '@/components/ReviewRibbon';
 import type { BankAccount, Paged, Transaction, TransactionType, Wallet } from '@/types';
@@ -173,11 +173,7 @@ export default function PaymentsPage() {
       <PageHeader
         title="Payments"
         subtitle="Review payments and their status"
-        actions={isAdmin && (
-          <IconButton label="New transaction" tone="blue" aria-haspopup="dialog" onClick={() => setCreating(true)}>
-            <Plus aria-hidden="true" className="h-5 w-5" />
-          </IconButton>
-        )}
+        actions={isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setCreating(true)}>New transaction</Button>}
       />
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
@@ -252,11 +248,11 @@ export default function PaymentsPage() {
                     {isAdmin && <Td>
                       <div className="flex items-center gap-1 whitespace-nowrap">
                         {t.status === 'PENDING' && ACTIONS.map(({ action, tone, label, icon: Icon }) => (
-                          <IconButton key={action} label={label} tone={tone} loading={busy === `${t.id}:${action}`} disabled={!!busy} onClick={() => act(t, action)}>
+                          <ActionButton key={action} label={label} tone={tone} loading={busy === `${t.id}:${action}`} disabled={!!busy} onClick={() => act(t, action)}>
                             <Icon aria-hidden="true" className="h-4 w-4" />
-                          </IconButton>
+                          </ActionButton>
                         ))}
-                        <IconButton label="Delete transaction" tone="red" aria-haspopup="dialog" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
+                        <ActionButton label="Delete transaction" tone="red" aria-haspopup="dialog" disabled={!!busy} onClick={() => setDeleting(t)}><Trash2 aria-hidden="true" className="h-4 w-4" /></ActionButton>
                       </div>
                     </Td>}
                   </tr>

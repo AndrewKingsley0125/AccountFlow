@@ -6,7 +6,6 @@ import { toast } from 'sonner';
 import {
   AlertTriangle,
   BadgeCheck,
-  BadgeX,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -21,7 +20,6 @@ import {
   MessageSquare,
   PanelRightClose,
   PanelRightOpen,
-  MoveRight,
   Trash2,
   UserRound,
   X,
@@ -180,12 +178,12 @@ function LicenseSection({ order }: { order: OrderDetail }) {
               </div>
             ) : (
               <>
-                <IconButton label="Reject document" tone="red" onClick={() => setRejecting(true)}>
-                  <BadgeX aria-hidden="true" className="h-4 w-4" />
-                </IconButton>
-                <IconButton label={viewing.status === 'VERIFIED' ? 'Document verified' : 'Verify document'} tone="green" loading={busy} disabled={viewing.status === 'VERIFIED'} onClick={() => review(viewing, 'VERIFIED')}>
-                  <BadgeCheck aria-hidden="true" className="h-4 w-4" />
-                </IconButton>
+                <Button variant="secondary" onClick={() => setRejecting(true)}>
+                  Reject
+                </Button>
+                <Button variant="success" icon={<BadgeCheck className="h-4 w-4" />} loading={busy} disabled={viewing.status === 'VERIFIED'} onClick={() => review(viewing, 'VERIFIED')}>
+                  {viewing.status === 'VERIFIED' ? 'Verified' : 'Mark verified'}
+                </Button>
               </>
             )
           ) : undefined
@@ -283,9 +281,9 @@ function CredentialReveal({ order, field }: { order: OrderDetail; field: 'passwo
     <span className="flex items-center gap-1">
       <span className="font-mono">{value ?? '••••••••'}</span>
       {value && <CopyButton value={value} label="Copy" className="h-6 w-6" />}
-      <IconButton label={value ? 'Hide value' : 'Reveal value (audited)'} className="!h-6 !w-6" loading={busy} onClick={() => (value ? setValue(null) : reveal())}>
-        {value ? <EyeOff aria-hidden="true" className="h-3.5 w-3.5" /> : <Eye aria-hidden="true" className="h-3.5 w-3.5" />}
-      </IconButton>
+      <button onClick={() => (value ? setValue(null) : reveal())} className="text-slate-400 hover:text-slate-700" aria-label={value ? 'Hide' : 'Reveal (audited)'} title="Reveal (audited)" disabled={busy}>
+        {value ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+      </button>
     </span>
   );
 }
@@ -399,9 +397,9 @@ function MoveToMenu({ order, onMove }: { order: OrderDetail; onMove: (order: Ord
   const columns = COLUMNS.filter((c) => c.id !== columnOf(order.status) && c.statuses.some((s) => allowed.includes(s)));
   return (
     <div ref={ref} className="relative">
-      <IconButton label="Move order to another status" tone="blue" aria-expanded={open} disabled={!columns.length} onClick={() => setOpen((o) => !o)}>
-        <MoveRight aria-hidden="true" className="h-4 w-4" />
-      </IconButton>
+      <Button variant="secondary" disabled={!columns.length} onClick={() => setOpen((o) => !o)}>
+        Move to <ChevronDown className="h-4 w-4" />
+      </Button>
       {open && (
         <div className="absolute bottom-full left-0 z-10 mb-2 w-52 animate-fade-in overflow-hidden rounded-lg bg-white py-1 shadow-lift ring-1 ring-slate-200">
           {columns.map((c) => (
@@ -563,11 +561,11 @@ export function OrderDrawer({
     <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-6 py-4">
       <MoveToMenu order={order} onMove={onMove} />
       <div className="flex gap-2">
-        <IconButton label="Add note" tone="blue" aria-haspopup="dialog" onClick={() => setNoteOpen(true)}>
-          <MessageSquare aria-hidden="true" className="h-4 w-4" />
-        </IconButton>
+        <Button variant="secondary" icon={<MessageSquare className="h-4 w-4" />} onClick={() => setNoteOpen(true)}>
+          Add Note
+        </Button>
         {isAdmin && (
-          <IconButton label="Delete order" tone="red" aria-haspopup="dialog" disabled={busy} onClick={() => setDeleting(order)}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>
+          <IconButton label="Delete order" className="hover:text-rose-600" disabled={busy} onClick={() => setDeleting(order)}><Trash2 className="h-4 w-4" /></IconButton>
         )}
       </div>
     </footer>

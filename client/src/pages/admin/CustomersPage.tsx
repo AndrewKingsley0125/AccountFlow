@@ -8,7 +8,7 @@ import { api, errorMessage, fieldErrors, unwrap } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { bankAccountsQuery, qk } from '@/lib/queries';
 import { FREQUENCY_LABEL, formatDate, formatDay, formatPhone, money } from '@/lib/format';
-import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, IconButton, Modal, PageHeader, SearchInput, Skeleton, StatusBadge, Table, Td, Th } from '@/components/ui';
+import { Avatar, Badge, Button, ConfirmDialog, EmptyState, ErrorState, Field, ActionButton, Modal, PageHeader, SearchInput, Skeleton, StatusBadge, Table, Td, Th } from '@/components/ui';
 import { BankAccountNumber } from '@/components/BankAccountNumber';
 import { DeleteRecordDialog } from '@/components/DeleteRecordDialog';
 import { isPhoneValid, PhoneInput, phoneFromE164, phoneToE164, type PhoneValue } from '@/components/PhoneInput';
@@ -193,7 +193,7 @@ export default function CustomersPage() {
       <PageHeader title="Customers" actions={
         <>
           <SearchInput value={search} onChange={setSearch} placeholder="Search customers…" className="w-64" />
-          {isAdmin && <IconButton label="Add customer" tone="blue" aria-haspopup="dialog" onClick={() => setEditing(null)}><Plus aria-hidden="true" className="h-5 w-5" /></IconButton>}
+          {isAdmin && <Button icon={<Plus className="h-4 w-4" />} onClick={() => setEditing(null)}>Add customer</Button>}
         </>
       } />
       {isError ? (
@@ -251,7 +251,7 @@ export default function CustomersPage() {
                     </Td>
                     <Td>
                       <div className="flex items-center gap-1.5">
-                        <IconButton
+                        <ActionButton
                           label={`View accounts for ${c.fullName} (${c.counts.bankAccounts})`}
                           tooltip="View accounts"
                           tone="blue"
@@ -259,7 +259,7 @@ export default function CustomersPage() {
                           onClick={() => setAccountCustomer(c)}
                         >
                           <Landmark aria-hidden="true" className="h-4 w-4" />
-                        </IconButton>
+                        </ActionButton>
                         <Badge>{c.counts.bankAccounts}</Badge>
                       </div>
                     </Td>
@@ -267,20 +267,20 @@ export default function CustomersPage() {
                     {isAdmin && (
                       <Td>
                         <div className="flex items-center gap-2">
-                          <IconButton label="Edit customer" tone="blue" aria-haspopup="dialog" onClick={() => setEditing(c)}>
+                          <ActionButton label="Edit customer" tone="blue" aria-haspopup="dialog" onClick={() => setEditing(c)}>
                             <Pencil aria-hidden="true" className="h-4 w-4" />
-                          </IconButton>
-                          <IconButton
+                          </ActionButton>
+                          <ActionButton
                             label={c.isActive ? 'Disable customer' : 'Enable customer'}
                             tone={c.isActive ? 'amber' : 'green'}
                             aria-haspopup="dialog"
                             onClick={() => setToggling(c)}
                           >
                             {c.isActive ? <Ban aria-hidden="true" className="h-4 w-4" /> : <UserCheck aria-hidden="true" className="h-4 w-4" />}
-                          </IconButton>
-                          <IconButton label="Delete customer" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(c)}>
+                          </ActionButton>
+                          <ActionButton label="Delete customer" tone="red" aria-haspopup="dialog" onClick={() => setDeleting(c)}>
                             <Trash2 aria-hidden="true" className="h-4 w-4" />
-                          </IconButton>
+                          </ActionButton>
                         </div>
                       </Td>
                     )}

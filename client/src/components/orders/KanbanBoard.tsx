@@ -16,7 +16,7 @@ import {
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronsLeftRight, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { COLUMNS, TONE, canMove, columnOf, type ColumnId } from '@/lib/status';
-import { IconButton, Skeleton } from '@/components/ui';
+import { ActionButton, Skeleton } from '@/components/ui';
 import type { OrderCard } from '@/types';
 import { OrderCardView } from './OrderCard';
 
@@ -46,8 +46,8 @@ function DraggableCard({ order, selected, onOpen, actions }: { order: OrderCard;
       </div>
       {actions && (
         <div className="absolute right-2.5 top-2.5 flex gap-1">
-          <IconButton label={`Edit ${order.orderNumber}`} tone="blue" className="!h-7 !w-7" aria-haspopup="dialog" onClick={() => actions.onEdit(order)}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></IconButton>
-          <IconButton label={`Delete ${order.orderNumber}`} tone="red" className="!h-7 !w-7" aria-haspopup="dialog" onClick={() => actions.onDelete(order)}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></IconButton>
+          <ActionButton label={`Edit ${order.orderNumber}`} tone="blue" className="!h-7 !w-7" aria-haspopup="dialog" onClick={() => actions.onEdit(order)}><Pencil aria-hidden="true" className="h-3.5 w-3.5" /></ActionButton>
+          <ActionButton label={`Delete ${order.orderNumber}`} tone="red" className="!h-7 !w-7" aria-haspopup="dialog" onClick={() => actions.onDelete(order)}><Trash2 aria-hidden="true" className="h-3.5 w-3.5" /></ActionButton>
         </div>
       )}
     </div>
