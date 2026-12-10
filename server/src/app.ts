@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
+import { isIP } from 'node:net';
 import express, { Router } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -15,6 +16,17 @@ import { errorHandler, notFoundHandler } from './middleware/error';
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  if (process.env.RENDER === 'true') {
+    // The public Render Free service receives requests through Cloudflare.
+    // Give Express only the edge-verified address, regardless of proxy chain length.
+    app.set('trust proxy', 1);
+    app.use((req, _res, next) => {
+      const clientIp = req.get('CF-Connecting-IP');
+      if (clientIp && isIP(clientIp)) req.headers['x-forwarded-for'] = clientIp;
+      else delete req.headers['x-forwarded-for'];
+      next();
+    });
+  }
   app.use(
     helmet({
       contentSecurityPolicy: {
