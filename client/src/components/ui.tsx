@@ -239,17 +239,31 @@ export function Modal({
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    const prev = document.activeElement as HTMLElement | null;
-    setTimeout(() => panel.current?.querySelector<HTMLElement>('input,select,textarea,button:not([data-close])')?.focus(), 30);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      prev?.focus?.();
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) close.current();
     };
-  }, [open, onClose]);
+    document.addEventListener('keydown', onKey);
+    const focusTimer = setTimeout(() => {
+      const dialog = panel.current;
+      if (dialog && !dialog.contains(document.activeElement)) {
+        dialog.querySelector<HTMLElement>('input,select,textarea,button:not([data-close])')?.focus();
+      }
+    }, 30);
+    return () => {
+      clearTimeout(focusTimer);
+      document.removeEventListener('keydown', onKey);
+      previousFocus?.focus();
+    };
+  }, [open]);
   if (!open) return null;
   const width = { sm: 'max-w-md', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl', '2xl': 'max-w-6xl' }[size];
   return createPortal(
