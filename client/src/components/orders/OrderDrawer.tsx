@@ -331,11 +331,9 @@ function OverviewTab({ order }: { order: OrderDetail }) {
             </span>
           </InfoItem>}
           {order.address && <InfoItem label="Address">{order.address}</InfoItem>}
-          {(isAdmin || order.status !== 'COMPLETED') && (
-            <InfoItem label="Password">
-              <CredentialReveal key={order.id} order={order} field="password" />
-            </InfoItem>
-          )}
+          <InfoItem label="Password">
+            <CredentialReveal key={order.id} order={order} field="password" />
+          </InfoItem>
           {order.hasSsn && <InfoItem label="SSN">
             <CredentialReveal key={order.id} order={order} field="ssn" />
           </InfoItem>}
@@ -350,11 +348,9 @@ function OverviewTab({ order }: { order: OrderDetail }) {
         </dl>
       </section>
 
-      {(isAdmin || order.status !== 'COMPLETED') && (
-        <Collapsible title="Identity documents" icon={<IdCard className="h-4 w-4" />}>
-          <LicenseSection order={order} />
-        </Collapsible>
-      )}
+      <Collapsible title="Identity documents" icon={<IdCard className="h-4 w-4" />}>
+        <LicenseSection order={order} />
+      </Collapsible>
 
       <Collapsible title="Processing Status" icon={<ListChecks className="h-4 w-4" />}>
         <ProcessingStepper order={order} />

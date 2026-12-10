@@ -135,10 +135,10 @@ Both address fields search saved addresses and send the search text to the ArcGI
 
 - **Passwords**: bcrypt (cost 12); login timing is the same whether or not the user exists; rate-limited auth endpoints
 - **Sessions**: short-lived JWTs. The user is reloaded on every request, so deactivation and role changes apply immediately
-- **Order passwords**: encrypted with AES-256-GCM. Admins can reveal them, and Creators can reveal passwords set by an Admin while the order is In Progress. Reveals are audited and served with `no-store`.
+- **Order credentials** are encrypted with AES-256-GCM. Creators can reveal stored credentials on In Progress orders and orders they completed. Reveals are audited and served with `no-store`.
 - **Bank account numbers**: AES-256-GCM encrypted; only the last 4 digits are kept in plain text; every reveal is audit-logged and served with `no-store`
 - **Wallets**: public addresses only, validated per network; input that looks like a private key or seed phrase is rejected; transfers only go to **verified** wallets owned by the account holder
-- **Documents**: stored in MySQL BLOBs; file type detected from the file's contents (magic bytes); size-limited; served to Admins and to Creators while the order is In Progress with `nosniff`, `no-store` and a locked-down CSP. Other users get a 404, so document IDs can't be probed
+- **Documents** are stored in MySQL BLOBs and checked for file type and size. Admins and Creators can open documents for orders they can access. Document responses use `nosniff`, `no-store`, and a locked-down CSP. Requests outside the user's scope receive a 404.
 - **Validation**: Zod on every request body and query, ABA routing-number checksum, phone normalisation, enforced status transitions (Completed is final)
 - **Audit log**: logins (including failures), status changes, document reviews, bank account changes and reveals, profile/schedule/wallet/transaction actions and staff changes, each with actor, time and IP
 - **HTTP**: Helmet security headers, CORS allow-list, JSON body limit, uniform error responses (no stack traces)
@@ -181,7 +181,7 @@ Both address fields search saved addresses and send the search text to the ArcGI
 |---|---|
 | Auth | `POST /api/auth/register`, `POST /login`, `GET/PATCH /me`, `POST /change-password`, `POST /verify-email/request`, `POST /verify-email/confirm` |
 | Customer (disabled) | `POST /api/customer/bank-email/request`, `/confirm` · `GET/POST /orders` (multipart) · `GET /orders/:id` · `PUT /orders/:id/documents` · `GET /overview` · `GET /transactions` · `POST /bank-accounts/:id/reveal` |
-| Documents | `GET /api/documents/:id` (Admin or Creator for In Progress orders) |
+| Documents | `GET /api/documents/:id` (Admins and Creators with access to the order) |
 | Admin orders | `GET/POST /api/admin/orders` · `GET/PATCH /orders/:id` · `PATCH /orders/:id/status` · `POST /orders/:id/notes` · `PUT /orders/:id/documents` · `PUT /orders/:id/bank-account` · `PATCH /admin/documents/:id` |
 | Admin management | `GET /stats` · `GET /customers` · `GET/POST /staff` · `PATCH /users/:id/status` · `GET/POST/PATCH/DELETE /profiles` · `GET /bank-accounts` · `POST /bank-accounts/:id/reveal` · `PUT /bank-accounts/:id/profile` · `PUT /bank-accounts/:id/schedule` · `GET/POST/PATCH/DELETE /wallets` · `PATCH /wallets/:id/verify` · `POST /transactions` · `POST /transactions/:id/{confirm,fail}` · `GET /audit-logs` |
 | Staff payments and reviews (Admin and Creator) | `GET /api/admin/payment-schedules` · `GET /api/admin/transactions` · `POST /api/admin/payment-schedules/:id/withdraw` (Creator) · `GET /api/admin/reviews/counts` · `POST /api/admin/reviews/viewed` · `POST /api/admin/reviews/:id` |

@@ -126,14 +126,14 @@ adminOrdersRouter.post('/', requireRole('ADMIN'), licenseUpload, async (req, res
 
 adminOrdersRouter.get('/:id', async (req, res) => {
   const id = idParam(req.params.id, 'Order');
+  const admin = isAdmin(req);
   const order = await prisma.order.findUnique({
-    where: { id, AND: isAdmin(req) ? undefined : creatorOrderVisibility(req.user!.id) },
+    where: { id, AND: admin ? undefined : creatorOrderVisibility(req.user!.id) },
     select: {
       ...orderCardSelect,
       secretEnc: true,
       twoFactorEnc: true,
       ssnEnc: true,
-      credentialsSetAt: true,
       address: true,
       additionalInfo: true,
       customer: { select: { id: true, fullName: true, email: true, phone: true, createdAt: true, emailVerifiedAt: true } },
@@ -147,10 +147,10 @@ adminOrdersRouter.get('/:id', async (req, res) => {
 
   const accountId = order.bankAccount?.id;
   const [wallets, transactions, activity] = await Promise.all([
-    order.customerId && isAdmin(req)
+    order.customerId && admin
       ? prisma.wallet.findMany({ where: { ownerId: order.customerId }, select: walletSelect, orderBy: { createdAt: 'asc' } })
       : Promise.resolve([]),
-    accountId && isAdmin(req)
+    accountId && admin
       ? prisma.transaction.findMany({ where: { bankAccountId: accountId }, orderBy: { createdAt: 'desc' }, take: 20, select: transactionSelect })
       : Promise.resolve([]),
     prisma.auditLog.findMany({
@@ -158,7 +158,7 @@ adminOrdersRouter.get('/:id', async (req, res) => {
         action: { not: 'order.reviewer_assigned' },
         OR: [
           { entityType: 'Order', entityId: String(id) },
-          ...(accountId && isAdmin(req) ? [{ entityType: 'BankAccount', entityId: String(accountId) }] : []),
+          ...(accountId && admin ? [{ entityType: 'BankAccount', entityId: String(accountId) }] : []),
         ],
       },
       orderBy: { createdAt: 'desc' },
@@ -167,15 +167,15 @@ adminOrdersRouter.get('/:id', async (req, res) => {
     }),
   ]);
 
-  const { secretEnc, twoFactorEnc, ssnEnc, credentialsSetAt, ...card } = order;
-  const canReveal = isAdmin(req) || (order.status === 'IN_PROGRESS' && !!credentialsSetAt);
+  const { secretEnc, twoFactorEnc, ssnEnc, customer, ...card } = order;
+  const owner = admin ? customer : null;
   res.json({
     order: {
-      ...toOrderCard(card),
-      customer: card.customer, // full customer object for the detail view
-      hasPassword: !!secretEnc && canReveal,
-      hasTwoFactor: !!twoFactorEnc && canReveal,
-      hasSsn: !!ssnEnc && canReveal,
+      ...toOrderCard({ ...card, customer: owner }),
+      customer: owner,
+      hasPassword: !!secretEnc,
+      hasTwoFactor: !!twoFactorEnc,
+      hasSsn: !!ssnEnc,
       bankAccount: order.bankAccount ? withNextPayment(order.bankAccount) : null,
       wallets,
       transactions: transactions.map(presentPayment),
@@ -188,7 +188,7 @@ adminOrdersRouter.get('/:id', async (req, res) => {
 async function revealCredential(req: Request, res: Response, field: 'password' | 'twoFactor' | 'ssn') {
   const id = idParam(req.params.id, 'Order');
   const order = await prisma.order.findUnique({
-    where: { id, ...(!isAdmin(req) && { status: 'IN_PROGRESS', credentialsSetAt: { not: null } }) },
+    where: { id, AND: isAdmin(req) ? undefined : creatorOrderVisibility(req.user!.id) },
     select: { secretEnc: true, twoFactorEnc: true, ssnEnc: true },
   });
   if (!order) throw notFound('Order');

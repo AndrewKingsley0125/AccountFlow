@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { idParam, notFound } from '../lib/errors';
 import { authenticate, isAdmin, isStaff } from '../middleware/auth';
+import { creatorOrderVisibility } from '../services/orders.service';
 
 export const documentsRouter = Router();
 
@@ -10,7 +11,7 @@ documentsRouter.get('/:id', authenticate, async (req, res) => {
   const doc = await prisma.document.findUnique({
     where: {
       id: idParam(req.params.id, 'Document'),
-      ...(!isAdmin(req) && { order: isStaff(req) ? { status: 'IN_PROGRESS' } : { customerId: req.user!.id } }),
+      ...(!isAdmin(req) && { order: isStaff(req) ? creatorOrderVisibility(req.user!.id) : { customerId: req.user!.id } }),
     },
     select: { data: true, mimeType: true, fileName: true, sizeBytes: true },
   });
